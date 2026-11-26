@@ -1,0 +1,11 @@
+# Datos privados: claves
+Pastillero_LEDS/secretos.h
+secretos.h
+
+# Archivos de compilación de Arduino / PlatformIO
+build/
+.pio/
+*.bin
+*.elf
+*.map
+.vscode/
