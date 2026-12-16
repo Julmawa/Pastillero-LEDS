@@ -1,0 +1,70 @@
+PROTOCOLO BLUETOOTH LE - PASTILLERO LEDS V2.0
+Referencia para programar la app (iPhone y Android).
+
+CONEXION
+  Nombre anunciado: Pastillero-C3-BLE
+  Servicio:         8bd612e0-00e4-44fd-b0dc-841b43862300
+  Buscar por UUID de servicio (es mas confiable que por nombre).
+  MTU: el pastillero acepta hasta 256. En Android pedir requestMtu(256) al
+  conectar; iOS negocia uno adecuado (~185) automaticamente.
+  Un solo cliente a la vez. Al desconectarse, vuelve a anunciarse solo.
+
+CARACTERISTICAS (todas texto UTF-8)
+  ...e1  READ          Version, ej.: "Pastillero LEDS V2.0"
+  ...e2  READ          Estado (JSON). Se actualiza cada 1 s mientras hay una
+                       app conectada. Leerlo cada 2-5 s (igual que la web).
+  ...e3  READ          Configuracion (JSON). Se actualiza tras cada comando.
+  ...e4  WRITE         Comando (ver abajo). Maximo 255 bytes.
+  ...e5  READ+NOTIFY   Resultado del ultimo comando (JSON corto).
+                       Suscribirse a notificaciones antes de enviar comandos.
+  (UUID completo: reemplazar "..." por 8bd612e, ej. 8bd612e2-00e4-44fd-b0dc-841b43862300)
+
+FORMATO DEL COMANDO (...e4)
+  Igual al cuerpo que envia la pagina web: clave=valor separados por "&",
+  sin codificacion %. Siempre incluir pin y cmd.
+  Enviar UN comando y esperar la notificacion en ...e5 antes del siguiente
+  (si se envia otro mientras se procesa el anterior, se descarta).
+
+  cmd=save       Guardar configuracion
+     rows=DESDE,HASTA;DESDE,HASTA;DESDE,HASTA   minutos desde 00:00 (manana;tarde;noche)
+     colors=RRGGBB,RRGGBB,RRGGBB                hexadecimal, sin '#'
+     startBrightness=1..99  maxBrightness=2..100 (inicio < maximo)
+     soundEnabled=0|1
+     Ej.: pin=123456&cmd=save&rows=480,660;660,780;780,1080&colors=C0C000,00C000,0000C0&startBrightness=45&maxBrightness=80&soundEnabled=0
+
+  cmd=rtc-sync   Ajustar el reloj con la hora del telefono
+     epoch=SEGUNDOS_UNIX_UTC     Ej.: pin=123456&cmd=rtc-sync&epoch=1797336000
+
+  cmd=test       Prueba de LEDs (~25 s)       pin=123456&cmd=test&led=0
+  cmd=beep       Prueba del buzzer            pin=123456&cmd=beep&count=3   (3, 4 o 5)
+  cmd=restart    Reiniciar la placa           pin=123456&cmd=restart&confirm=1
+  cmd=reset-ack  Reiniciar horarios (borra la  pin=123456&cmd=reset-ack
+                 confirmacion de la toma)
+  cmd=set-pin    Crear o cambiar el PIN       nuevo=4 a 8 numeros. Si ya hay PIN,
+                 incluir pin=ACTUAL.          Ej.: pin=123456&cmd=set-pin&nuevo=2580
+                 Si todavia no hay PIN:       cmd=set-pin&nuevo=2580
+
+  Paleta de la web: C00000 rojo, C06000 naranja, C0C000 amarillo,
+  00C000 verde, 0000C0 azul, 800080 violeta.
+  Reglas de horarios: DESDE < HASTA, sin superponerse, sin cruzar medianoche.
+
+RESPUESTA (...e5)
+  {"ok":true,"message":"..."}  o  {"ok":false,"message":"motivo"}
+  El PIN es el mismo de la web. Tras 5 errores en 1 minuto se bloquea
+  1 minuto (el bloqueo es compartido con la web).
+
+ESTADO (...e2), campos principales
+  firmwareVersion, wifi, bleEnabled, timeValid, rtcPresent, rtcValid,
+  clockSource ("RTC", "NTP", "CELULAR"), time ("dd/mm/aaaa hh:mm:ss"),
+  mode ("active" | "off"), day (0=lunes..6), row (0=manana,1=tarde,2=noche),
+  led (1..21 o -1), currentBrightness (%), soundEnabled, pinSet (false = falta crear el PIN), confirmedCurrent,
+  testing, lastAckTime, lastAckRow.
+
+CONFIGURACION (...e3)
+  {"ok":true,"rows":[{"start":480,"end":660,"color":"C0C000"},...],
+   "startBrightness":45,"maxBrightness":80,"soundEnabled":false}
+
+SEGURIDAD
+  La conexion BLE no esta cifrada ni emparejada: el PIN viaja en texto
+  plano, como en la web por HTTP. Es adecuado para uso domestico; no usar
+  un PIN que se repita en otros servicios.

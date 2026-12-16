@@ -1,120 +1,47 @@
-// DP-PL-008 | CANDIDATA V1.8 C3 | Base exacta V1.7(1), no validada en hardware
-// NOVEDADES: SoftAP probado (sin WiFiManager), TX 8.5 dBm, BT inactivo,
-// portal HTTP 80 con DHCP/IP fija, RTC DS3231 UTC en GPIO6/7.
-// DP-PL-009: BT LE opcional por boton en web, OFF al arrancar, anuncio BLE.
-// DP-PL-010: DNS cautivo + busqueda asincrona de redes + LED global -50%.
-// DP-PL-011 FIX3: LED global 32/255 y azul noche saturado; sin tocar red, RTC o BLE.
-// DP-PL-012 FIX4: paleta HSL 100/38, brillo 45/80, aplicacion manual a NVS antigua.
-// DP-PL-013 FIX5: boton de 3 pines VCC/OUT/GND; OUT=3.3 V al presionar (activo HIGH).
-// DP-PL-014 FIX6: sin LED de anticipo; reinicio seguro para pruebas desde web.
-// DP-PL-019 FIX11: seis colores RGB definidos en la web; sin mezcla de azul en verde.
-// DP-PL-020 FIX12: avisos solamente al faltar 45/30/15 min hasta cierre
-// (3/4/5 pitidos), cancelados al confirmar, una vez por franja y dia;
-// marcas NVS compactas sin alterar cfg_v6, ack_evt ni ack_time;
-// pitido largo de 500 ms al arranque si sonido activado.
-// Colores antiguos en NVS intactos hasta que el usuario guarde la nueva seleccion.
-// DP-PL-018 FIX10: web simplificada: horarios HH:00 (una lista por campo)
-// y paleta de seis colores saturados; mantiene horarios antiguos con minutos
-// y colores personalizados almacenados en NVS sin redondearlos ni sobrescribirlos.
-// DP-PL-015 FIX7: fila central naranja parpadea durante conexion Wi-Fi,
-// sin ocultar el LED vigente cuando el RTC permite funcionar sin red.
-// DP-PL-016 FIX8: rearmado de PRUEBA de la franja vigente para repetir
-// pruebas del boton, con reinicio y sin borrar confirmacion real en NVS.
-// DP-PL-017 FIX9: prueba web por columnas, dos parpadeos rojos y dos azules,
-// despues lunes..domingo, manana/tarde/noche, 1 segundo cada LED.
-// Nota: si no existe RTC, mantiene bloqueo de avisos sin hora confiable.
-/*
-  PASTILLERO LEDS V1.8 C3 - CANDIDATA DE BANCO - 12/11/2026
-  ESP32-C3 Mini, 21 WS2812B GPIO4 + buzzer GPIO5 + pulsador GPIO3
+// Pastillero LEDS V2.0 - ESP32-C3
 
-  - ESTADO WIFI FIX7: los siete LEDs centrales destellan naranja 600 ms
-    encendidos / 600 ms apagados hasta conectar al Wi-Fi domestico.
-    Si el RTC da hora confiable, la medicacion y confirmaciones siguen
-    activas sin Internet; el LED vigente conserva su color aun mientras
-    los otros LEDs centrales indican que falta conexion Wi-Fi.
-    Sin reloj confiable, el aviso naranja ocupa la fila central y las
-    confirmaciones/avisos automaticos siguen bloqueados.
-  - Tres franjas semanales con horario 24 h y color independiente.
-  - Un solo LED ACTIVO, correspondiente al dia y franja actual.
-  - Fuera de horario, todos los casilleros quedan apagados.
-    No se ilumina el casillero futuro de manana ni entre horarios.
-  - Franja confirmada: destello verde y luego LED apagado, sin anticipos.
-  - Web: REINICIAR PLACA preserva confirmaciones y no reactiva tomas.
-  - Web: REPETIR PRUEBA DEL CASILLERO reenciende un LED ya confirmado
-    en la franja vigente, conservando la confirmacion original en NVS.
-    Luego reinicia para validar el arranque; al mantener GPIO3 1,8 s
-    simula nuevamente la confirmacion, hace destello verde y apaga el LED.
-    Este modo de pruebas puede cancelarse desde la pagina; NO sirve para
-    recordar o administrar medicacion real.
-  - Autoprueba de arranque: 21 LEDs blancos durante 1,8 segundos.
-  - Boton web "Probar 21 LEDs": dos encendidos y apagados rojos, dos
-    azules; luego lunes (manana, tarde, noche), martes, ... domingo,
-    1 segundo por LED, respetando el zigzag fisico de la fila de tarde.
-    No cambia horarios, colores, brillo guardado ni confirmaciones.
-  - Horas y minutos elegidos con menus desplegables: 24 h.
-  - Ajustes guardados en NVS; migra configuracion V1.4.2 sin borrarla.
-  - Intensidad progresiva por cada franja: inicio y maximo configurables.
-    Aumenta lentamente entre las horas de inicio y fin de cada franja.
-  - Buzzer activo mediante transistor NPN 2N2222 en GPIO5:
-    exclusivamente a 45/30/15 minutos de terminar la franja vigente
-    (3/4/5 beeps cortos). NO pita al comenzar una franja.
-    Si esta confirmada no hay avisos posteriores; no se vuelven a emitir
-    avisos anteriores tras reiniciar (marca compacta NVS por fecha/fila).
-    Beep largo de 500 ms solamente al arranque si sonido habilitado.
-    Las pruebas manuales desde la web no marcan avisos automaticos.
-    Avisos desactivados por defecto en nueva instalacion.
-  - Modulo de boton de 3 pines: VCC -> 3.3V, OUT -> GPIO3, GND -> GND.
-    OUT=HIGH al presionar y LOW al soltar. INPUT_PULLDOWN.
-    Mantener 1,8 s durante una franja no confirmada: destello verde,
-    guarda la confirmacion en NVS y apaga el casillero confirmado.
-    No confirma horarios fuera de franja ni se repite mientras sigue pulsado.
-    Al reiniciar no vuelve a marcar pendiente el casillero confirmado.
-    Se registra la accion del boton, no se verifica la ingesta.
+//  Mapa fisico verificado (numeracion de 1 a 21):
+//    Manana:  1  2  3  4  5  6  7
+//    Tarde:  14 13 12 11 10 9  8
+//    Noche:  15 16 17 18 19 20 21
+//  Lunes a domingo, izquierda a derecha.
 
-  Mapa fisico verificado (numeracion de 1 a 21):
-    Manana:  1  2  3  4  5  6  7
-    Tarde:  14 13 12 11 10 9  8
-    Noche:  15 16 17 18 19 20 21
-  Lunes a domingo, izquierda a derecha.
+//  Cableado LEDs: GPIO4 -> 220 ohm -> DIN primer LED.
+//  Buzzer activo 3V (no conectar directamente a GPIO5):
+//    GPIO5 -> resistencia 1k -> BASE del transistor 2N2222
+//    EMISOR -> GND comun, COLECTOR -> negativo del buzzer
+//    positivo buzzer -> fuente regulada de 3.0 V, NO 5 V
+//    comprobar pinout exacto del transistor antes de conectar.
+//    Recomendado diodo de proteccion paralelo al buzzer:
+//      catodo a +3V, anodo al colector (lado negativo del buzzer).
+//  Modulo de boton activo en alto (VCC, OUT, GND):
+//    VCC -> 3.3V de la ESP32-C3; OUT -> GPIO3; GND -> GND comun.
+//    OUT debe medir aprox. 0 V en reposo y 3.3 V al presionar.
+//    INPUT_PULLDOWN interno. No alimentar el modulo con 5 V.
+//    Sin resistencia externa en OUT. No unir OUT a masa.
+//    No sirve para un pulsador simple de 2 cables.
+//  Tiras alimentadas por fuente externa 5 V / >=2 A, GND comun.
+//  Recomendado adaptador 74AHCT125 (3,3 V a 5 V) en instalacion final.
 
-  Cableado LEDs: GPIO4 -> 220 ohm -> DIN primer LED.
-  Buzzer activo 3V (no conectar directamente a GPIO5):
-    GPIO5 -> resistencia 1k -> BASE del transistor 2N2222
-    EMISOR -> GND comun, COLECTOR -> negativo del buzzer
-    positivo buzzer -> fuente regulada de 3.0 V, NO 5 V
-    comprobar pinout exacto del transistor antes de conectar.
-    Recomendado diodo de proteccion paralelo al buzzer:
-      catodo a +3V, anodo al colector (lado negativo del buzzer).
-  Modulo de boton activo en alto (VCC, OUT, GND):
-    VCC -> 3.3V de la ESP32-C3; OUT -> GPIO3; GND -> GND comun.
-    OUT debe medir aprox. 0 V en reposo y 3.3 V al presionar.
-    INPUT_PULLDOWN interno. No alimentar el modulo con 5 V.
-    Sin resistencia externa en OUT. No unir OUT a masa.
-    NOTA: esta FIX5 NO esta configurada para pulsador NO de 2 cables.
-  Tiras alimentadas por fuente externa 5 V / >=2 A, GND comun.
-  Recomendado adaptador 74AHCT125 (3,3 V a 5 V) en instalacion final.
+// Biblioteca Arduino: Adafruit NeoPixel (Adafruit). RTC DS3231 con Wire.
+//  Placa: ESP32C3 Dev Module; Monitor Serie: 115200.
+//  Web: http://IP_DE_LA_ESP32:8080
+//  Portal Wi-Fi siempre disponible: red abierta Pastillero-LEDS (sin clave)
+//    http://192.168.4.1 (red); http://192.168.4.1:8080 (horarios).
 
-  Biblioteca Arduino: Adafruit NeoPixel (Adafruit). RTC DS3231 con Wire.
-  Placa: ESP32C3 Dev Module; Monitor Serie: 115200.
-  Web: http://IP_DE_LA_ESP32:8080
-  Portal Wi-Fi siempre disponible: red "Pastillero-LEDS", clave en secretos.h
-    http://192.168.4.1 (red); http://192.168.4.1:8080 (horarios).
+//  RTC DS3231: alimentar a 3.3 V; SDA GPIO6, SCL GPIO7; GND comun.
+//  Se guarda la hora en UTC en DS3231; se muestra hora Argentina (UTC-3).
+//  Sin RTC valido ni NTP ni ajuste manual, no confirma ni anuncia horarios.
+//  Comprobar bateria de respaldo antes del uso. No usar como unico
+//  recordatorio de medicacion.
+//  El boton NO confirma la ingesta de medicacion.
 
-  RTC DS3231: alimentar a 3.3 V; SDA GPIO6, SCL GPIO7; GND comun.
-  Se guarda la hora en UTC en DS3231; se muestra hora Argentina (UTC-3).
-  Sin RTC valido ni NTP ni ajuste manual, no confirma ni anuncia horarios.
-  Comprobar bateria de respaldo antes del uso. No usar como unico
-  recordatorio de medicacion.
-  Prototipo indicador, NO
-  confirma ingesta de medicacion ni sustituye alarmas de seguridad.
-*/
 
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <esp_system.h>
 #include <esp_arduino_version.h>
-#include <cstring>
 #include <Wire.h>
 #include <esp_sntp.h>
 #include <esp_bt.h>
@@ -133,7 +60,6 @@
 #include <stdlib.h>
 #include <ctype.h>
 #include <string.h>
-#include "secretos.h"   // clave del portal de configuración (ver secretos_ejemplo.h)
 
 constexpr uint8_t PIN_LEDS = 4;
 constexpr uint8_t PIN_BUZZER = 5;
@@ -154,12 +80,9 @@ constexpr uint16_t DURACION_BEEP_MS = 140;
 constexpr uint16_t DURACION_BEEP_ARRANQUE_MS = 500; // Sonido distinto a los recordatorios.
 constexpr uint16_t PAUSA_BEEP_MS = 200;
 constexpr uint8_t BRILLO_MAX_ARRANQUE = 18; // Limita corriente de 21 LEDs blancos.
-// Multiplicador global FIX3: 32/255 (la mitad que FIX2=64/255).
-// Reduce el brillo fisico sin cambiar porcentajes, franjas ni NVS.
+// Limite fisico global de NeoPixel (32/255); los porcentajes de la web se aplican dentro.
 constexpr uint8_t BRILLO_GLOBAL_NEOPIXEL = 32;
-// FIX7: los 7 LEDs de la fila central indican falta de conexion Wi-Fi
-// con 600 ms encendidos y 600 ms apagados. El LED vigente no se tapa.
-// La medicacion y sus confirmaciones siguen operativas con RTC valido.
+// Sin Wi-Fi, la fila central parpadea en naranja (600 ms) sin tapar el LED vigente.
 constexpr uint32_t PARPADEO_WIFI_MS = 600UL;
 constexpr uint32_t COLOR_WIFI_NARANJA = 0xFF7A00UL;
 constexpr uint8_t INTENSIDAD_WIFI = 56; // ~22% de brillo RGB.
@@ -172,9 +95,11 @@ constexpr uint32_t FIRMA_V5 = 0x504C5635UL; // 'PLV5' (V1.4.2)
 constexpr uint32_t FIRMA_V6 = 0x504C5636UL; // 'PLV6' (V1.5)
 
 const char* RED_CONFIG = "Pastillero-LEDS";
-const char* CLAVE_CONFIG = CLAVE_PORTAL;   // secretos.h (no se sube a GitHub)
 const char* ZONA_HORARIA = "ART3"; // Argentina UTC-3, sin horario de verano.
-constexpr const char* FW_VERSION = "V1.8 FIX12 REVISION SEGURA";
+constexpr const char* FW_VERSION = "V2.0";
+// Fechas validas: 2024-01-01 .. 2099-12-31 (UTC).
+constexpr int64_t EPOCH_MINIMO = 1704067200LL;
+constexpr int64_t EPOCH_MAXIMO = 4102444799LL;
 
 // Numeros fisicos 1..21; indice de NeoPixel = numero - 1.
 const uint8_t MAPA_FISICO[FILAS][DIAS] = {
@@ -220,8 +145,8 @@ Horario horarios[FILAS];
 uint32_t colores[FILAS];
 uint32_t colorAnticipo = 0x6C00C2UL; // Violeta calibrado: S=100%, L=38%.
 uint8_t brilloAnticipo = 40; // Porcentaje relativo al brillo maximo (1..100).
-uint8_t brilloInicio = 45; // FIX4: valor inicial calibrado por el usuario.
-uint8_t brilloMaximo = 80; // FIX4: valor maximo calibrado por el usuario.
+uint8_t brilloInicio = 45; // Valor calibrado.
+uint8_t brilloMaximo = 80; // Valor calibrado.
 bool avisosSonoros = false; // Seguro: activar desde web tras verificar conexiones.
 
 Adafruit_NeoPixel tira(NUM_LEDS, PIN_LEDS, NEO_GRB + NEO_KHZ800);
@@ -232,7 +157,8 @@ bool dnsCautivoActivo = false;
 bool escaneoRedesActivo = false;
 uint32_t inicioEscaneoRedes = 0;
 Preferences prefRed;
-// PIN separado de la configuracion medica; no altera cfg_v6, ack_evt ni alrm_v12.
+// PIN elegido por el usuario (4 a 8 numeros) en NVS 'pl_admin'. Si no existe,
+// la web muestra primero la pantalla para crearlo.
 String pinAdministracion;
 bool pinAdminDisponible = false;
 uint8_t fallosPin = 0;
@@ -243,18 +169,20 @@ String claveCasa;
 bool ipFija = false;
 IPAddress ipCasa, puertaEnlace, mascara, dnsCasa;
 bool reiniciarPendiente = false;
-bool reinicioManualWeb = false; // Distingue reinicio de pruebas del cambio Wi-Fi.
-uint32_t tokenPruebaWeb = 0; // Token por arranque contra solicitudes web no deseadas.
-// Bluetooth LE: habilitacion manual por web y APAGADO al reiniciar.
-// No cambiar la potencia Wi-Fi probada de 8,5 dBm ni liberar RAM BLE
-// al desactivarlo (BLEDevice::deinit(false) permite volver a activarlo).
+bool reinicioManualWeb = false; // Distingue reinicio pedido del cambio Wi-Fi.
+// Bluetooth LE: se activa o desactiva desde la web y la eleccion se guarda
+// en NVS 'pl_ble'. BLEDevice::deinit(false) permite volver a activarlo.
 bool bleActivo = false;
 String bleUltimoError;
 constexpr size_t BLE_HEAP_MIN_ANTES = 95000;
 constexpr size_t BLE_HEAP_MIN_DESPUES = 38000;
 const char* BLE_NOMBRE = "Pastillero-C3-BLE";
 const char* BLE_UUID_SERVICIO = "8bd612e0-00e4-44fd-b0dc-841b43862300";
-const char* BLE_UUID_LECTURA = "8bd612e1-00e4-44fd-b0dc-841b43862300";
+const char* BLE_UUID_LECTURA   = "8bd612e1-00e4-44fd-b0dc-841b43862300"; // READ: version
+const char* BLE_UUID_ESTADO    = "8bd612e2-00e4-44fd-b0dc-841b43862300"; // READ: JSON de estado
+const char* BLE_UUID_CONFIG    = "8bd612e3-00e4-44fd-b0dc-841b43862300"; // READ: JSON de configuracion
+const char* BLE_UUID_COMANDO   = "8bd612e4-00e4-44fd-b0dc-841b43862300"; // WRITE: comando
+const char* BLE_UUID_RESPUESTA = "8bd612e5-00e4-44fd-b0dc-841b43862300"; // READ + NOTIFY: resultado
 uint32_t reiniciarDesde = 0;
 uint32_t ultimoReintentoWifi = 0;
 bool rtcDisponible = false;
@@ -287,9 +215,8 @@ int filaSeleccionada = -1; // 0 manana / 1 tarde / 2 noche.
 int visualizacionAnterior = -9999;
 int intensidadAnterior = -1;
 
-// FIX12 revisada: tolerancia a demoras de hasta 60 s sin avisos retroactivos.
-// Un reinicio o un salto NTP reinicia ultimoSegundoValido a 0.
-// FIX12: avisos de cierre solo en cruce horario continuo y confiable.
+// Avisos de cierre solo en cruce horario continuo (huecos <= 60 s); un reinicio
+// o un salto de hora pone ultimoSegundoValido en 0 y evita avisos retroactivos.
 // NVS 'alrm_v12' = (indice de dia local << 9) | 9 bits (3 franjas x 3 avisos).
 // Una unica escritura atomica por aviso; evita repetir tras reinicios.
 time_t ultimoSegundoValido = 0;
@@ -300,10 +227,6 @@ uint32_t alarmaPersistida = 0;
 uint32_t ultimoEventoConfirmado = 0;
 uint32_t ultimoInstanteConfirmado = 0; // Epoch UTC, para mostrar historial breve.
 bool franjaActualConfirmada = false;
-// FIX8: se guarda UNICAMENTE el codigo del evento de prueba, no el ACK real.
-// Permite reencenderlo tras un reinicio para repetir el ensayo de GPIO3.
-uint32_t eventoPruebaRearmado = 0; // NVS: test_arm (se limpia al finalizar).
-bool franjaActualEnPrueba = false;
 int ledDestelloVerde = -1;
 uint32_t inicioDestelloVerde = 0;
 
@@ -320,6 +243,44 @@ uint8_t beepsHechos = 0;
 bool buzzerEncendido = false;
 uint32_t cambioBuzzer = 0;
 uint16_t duracionBeepActual = DURACION_BEEP_MS;
+
+String jsonMensaje(bool ok, const String& mensaje);
+// Las acciones que modifican el pastillero se escriben una sola vez y las usan
+// la web (puerto 8080) y la app por Bluetooth LE, con el mismo PIN.
+struct Respuesta {
+  int codigo = 200;
+  String json;
+  void ok(const String& mensaje) { codigo = 200; json = jsonMensaje(true, mensaje); }
+  void error(const String& mensaje, int c = 400) { codigo = c; json = jsonMensaje(false, mensaje); }
+};
+class Solicitud {
+ public:
+  virtual ~Solicitud() {}
+  virtual bool tiene(const char* nombre) const = 0;
+  virtual String valor(const char* nombre) const = 0;
+};
+class SolicitudWeb : public Solicitud {
+ public:
+  bool tiene(const char* nombre) const override { return web.hasArg(nombre); }
+  String valor(const char* nombre) const override { return web.arg(nombre); }
+};
+// Texto "clave=valor&clave=valor" sin codificacion %, igual al cuerpo que envia la web.
+class SolicitudTexto : public Solicitud {
+ public:
+  explicit SolicitudTexto(const String& texto) : texto_("&" + texto + "&") {}
+  bool tiene(const char* nombre) const override { return texto_.indexOf(clave(nombre)) >= 0; }
+  String valor(const char* nombre) const override {
+    const String c = clave(nombre);
+    const int i = texto_.indexOf(c);
+    if (i < 0) return "";
+    const int desde = i + c.length();
+    return texto_.substring(desde, texto_.indexOf('&', desde));
+  }
+ private:
+  static String clave(const char* nombre) { return String("&") + nombre + "="; }
+  String texto_;
+};
+typedef void (*Accion)(const Solicitud&, Respuesta&);
 
 
 // ============================================================================
@@ -363,7 +324,7 @@ static bool rtcConvertirCamposAUTC(const struct tm& h, time_t &utc) {
   dias += h.tm_mday - 1;
   const int64_t epoch = dias * 86400LL + h.tm_hour * 3600LL +
                         h.tm_min * 60LL + h.tm_sec;
-  if (epoch < 1704067200LL || epoch > 4102444799LL) return false;
+  if (epoch < EPOCH_MINIMO || epoch > EPOCH_MAXIMO) return false;
   utc = (time_t)epoch;
   return (int64_t)utc == epoch;
 }
@@ -396,7 +357,7 @@ static bool rtcLeerUTC(time_t &resultado) {
   return true;
 }
 static bool rtcEscribirUTC(time_t utc) {
-  if (!rtcDisponible || utc < 1704067200 || utc > 4102444799LL) return false;
+  if (!rtcDisponible || utc < EPOCH_MINIMO || utc > EPOCH_MAXIMO) return false;
   struct tm h = {};
   if (!gmtime_r(&utc, &h) || h.tm_year < 124 || h.tm_year > 199) return false;
   Wire.beginTransmission(RTC_I2C);
@@ -427,6 +388,32 @@ static void relojAplicarUTC(time_t utc, const char* fuente) {
     Serial.printf("[RELOJ] Hora confiable desde %s: epoch=%lld\n", fuente, (long long)utc);
   }
 }
+// Hora local solo si el reloj es confiable.
+bool obtenerHora(struct tm& hora) {
+  const time_t t = time(nullptr);
+  if (!relojConfiable || t < EPOCH_MINIMO) return false;
+  return localtime_r(&t, &hora) != nullptr;
+}
+
+// Fuerza a pintarLuces() a redibujar en el proximo ciclo.
+void forzarRedibujo() {
+  visualizacionAnterior = -9999;
+  intensidadAnterior = -1;
+}
+
+// Fila (0..2) cuya franja contiene el minuto dado, o -1.
+int filaActiva(int minuto) {
+  for (uint8_t f = 0; f < FILAS; ++f)
+    if (minuto >= horarios[f].desde && minuto < horarios[f].hasta) return f;
+  return -1;
+}
+
+// Codigo de una ocurrencia de medicacion: AAAAMMDD * 10 + fila.
+uint32_t codigoEvento(const struct tm& h, uint8_t fila) {
+  return (((uint32_t)(h.tm_year + 1900) * 10000UL +
+           (uint32_t)(h.tm_mon + 1) * 100UL + h.tm_mday) * 10UL) + fila;
+}
+
 static void iniciarRTC() {
   setenv("TZ", ZONA_HORARIA, 1);
   tzset();
@@ -455,13 +442,18 @@ static void iniciarRTC() {
   }
 }
 static void avisoSNTP(struct timeval *tv) { (void)tv; pendienteNTP = true; }
+// Pide la hora a Internet; al responder, avisoSNTP la aplica y la guarda en el RTC.
+static void iniciarNTP() {
+  esp_sntp_set_time_sync_notification_cb(avisoSNTP);
+  configTzTime(ZONA_HORARIA, "ar.pool.ntp.org", "pool.ntp.org", "time.google.com");
+}
 static void revisarSincronizacionReloj() {
   // Una escritura por notificacion NTP nueva. El callback se registra ANTES
   // de configTzTime; nunca sondear SNTP_COMPLETED dentro del loop.
   if (pendienteNTP) {
     pendienteNTP = false;
     const time_t t = time(nullptr);
-    if (t >= 1704067200) {
+    if (t >= EPOCH_MINIMO) {
       relojConfiable = true;
       fuenteHora = "NTP";
       ultimoSegundoValido = 0;
@@ -504,8 +496,7 @@ uint8_t intensidadActiva() {
   if (modoActual != 1 || filaSeleccionada < 0 || filaSeleccionada >= FILAS)
     return 0;
   struct tm hora;
-  const time_t ahora = time(nullptr);
-  if (!relojConfiable || ahora < 1704067200 || localtime_r(&ahora, &hora) == nullptr) return 0;
+  if (!obtenerHora(hora)) return 0;
   const uint32_t segundoActual = hora.tm_hour * 3600UL + hora.tm_min * 60UL + hora.tm_sec;
   const uint32_t desde = horarios[filaSeleccionada].desde * 60UL;
   const uint32_t duracion = (horarios[filaSeleccionada].hasta - horarios[filaSeleccionada].desde) * 60UL;
@@ -561,9 +552,6 @@ void actualizarBuzzer() {
   }
 }
 
-// Codigo de una ocurrencia de medicacion (misma convencion que ACK).
-uint32_t codigoEvento(const struct tm& h, uint8_t fila);
-
 // Dia local compacto (anio * 372 + mes * 31 + dia): crece con el calendario.
 // La fecha empieza en 2000, dentro del rango valido del RTC en este proyecto.
 uint32_t diaLocalAlarma(const struct tm& h) {
@@ -572,7 +560,7 @@ uint32_t diaLocalAlarma(const struct tm& h) {
 }
 
 // Retorna false si la marca ya existe. Almacena 9 marcas en una sola clave.
-// No afecta cfg_v6, ack_evt, ack_time ni test_arm.
+// No afecta cfg_v6, ack_evt ni ack_time.
 bool marcarAlarmaDeCierre(const struct tm& h, uint8_t fila, uint8_t tipo) {
   if (fila >= FILAS || tipo >= 3) return false;
   const uint32_t diaActual = diaLocalAlarma(h);
@@ -598,9 +586,8 @@ bool marcarAlarmaDeCierre(const struct tm& h, uint8_t fila, uint8_t tipo) {
 // Sin avisos al inicio ni atrasados tras un reinicio/cambio NTP.
 void detectarAvisosFinDeFranja() {
   const time_t ahora = time(nullptr);
-  if (!relojConfiable || ahora < 1704067200) { ultimoSegundoValido = 0; return; }
   struct tm h;
-  if (localtime_r(&ahora, &h) == nullptr) { ultimoSegundoValido = 0; return; }
+  if (!obtenerHora(h)) { ultimoSegundoValido = 0; return; }
   if (avisosSonoros && ultimoSegundoValido > 0 && ahora > ultimoSegundoValido &&
       ahora - ultimoSegundoValido <= 60) {
     static const uint8_t minutosRestantes[3] = {45, 30, 15};
@@ -636,11 +623,6 @@ void detectarAvisosFinDeFranja() {
   ultimoSegundoValido = ahora;
 }
 
-uint32_t codigoEvento(const struct tm& h, uint8_t fila) {
-  return (((uint32_t)(h.tm_year + 1900) * 10000UL +
-           (uint32_t)(h.tm_mon + 1) * 100UL + h.tm_mday) * 10UL) + fila;
-}
-
 const char PAGINA[] PROGMEM = R"HTML(
 <!doctype html>
 <html lang="es-AR">
@@ -648,7 +630,7 @@ const char PAGINA[] PROGMEM = R"HTML(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#193347">
-<title>Pastillero LEDS V1.8 | RTC y Wi-Fi</title>
+<title>Pastillero LEDS</title>
 <style>
 :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f3f7fa;color:#173044}
 *{box-sizing:border-box}
@@ -683,8 +665,9 @@ button:disabled{opacity:.55;cursor:wait}
 .control-sonido input{width:21px;height:21px;accent-color:#087b65;flex-shrink:0}
 .botones-prueba{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .botones-prueba button{font-size:.9rem}
+.campo-pin{width:100%;max-width:220px;padding:10px;border:1px solid #94a3b8;border-radius:8px;margin:7px 0;display:block}
+.sin-pin main>section:not(#crearPin){display:none}
 .aviso-prueba{background:#fff7e7;border-left:4px solid #a86b0b;padding:11px 13px;border-radius:8px;margin:11px 0}
-#terminarPrueba{display:none}
 
 footer{color:#52677b;font-size:.83rem;line-height:1.55;margin-top:18px}
 @media(max-width:430px){.panel{padding:13px}.campos{grid-template-columns:1fr 1fr;gap:9px}.campos>div:last-child{grid-column:1/-1}header{padding:18px 15px}.hora{padding:7px 6px;font-size:.95rem}}
@@ -692,34 +675,39 @@ footer{color:#52677b;font-size:.83rem;line-height:1.55;margin-top:18px}
 </head>
 <body>
 <main>
-<header><h1>Pastillero LEDS</h1><p class="sub"><span id="versionFirmware">V1.8 FIX12</span> · Wi-Fi TX 8,5 dBm + RTC DS3231</p></header>
+<header><h1>Pastillero LEDS</h1><p class="sub">Versión <span id="versionFirmware">V2.0</span></p></header>
+<section id="crearPin" class="panel" hidden>
+ <h2>Creá tu PIN</h2>
+ <p>Antes de empezar, elegí un PIN de 4 a 8 números que puedas recordar. Se pide para guardar cambios en el pastillero.</p>
+ <label for="pinNuevo"><b>PIN nuevo</b></label>
+ <input id="pinNuevo" class="campo-pin" type="password" inputmode="numeric" maxlength="8" pattern="[0-9]{4,8}" autocomplete="new-password" placeholder="4 a 8 números">
+ <label for="pinRepetido"><b>Repetí el PIN</b></label>
+ <input id="pinRepetido" class="campo-pin" type="password" inputmode="numeric" maxlength="8" pattern="[0-9]{4,8}" autocomplete="new-password" placeholder="4 a 8 números">
+ <div class="botones-prueba"><button id="guardarPin" type="button">Guardar PIN y continuar</button></div>
+ <p id="mensajePin" class="note" role="status" aria-live="polite"></p>
+</section>
 <section class="panel">
  <div class="row"><h2>Estado actual</h2><button id="probarTodos" class="alt" type="button">Probar 21 LEDs</button></div>
  <div id="estado">Consultando la placa...</div>
  <div class="aviso-prueba"><label for="pinAdministracion"><b>PIN de administración (para guardar o probar)</b></label>
- <input id="pinAdministracion" type="password" inputmode="numeric" maxlength="6" minlength="6" pattern="[0-9]{6}" autocomplete="off" placeholder="6 dígitos" style="width:100%;max-width:220px;padding:10px;border:1px solid #94a3b8;border-radius:8px;margin:7px 0">
- <p class="note">La primera vez, consultá el PIN en el Monitor Serie (115200). Se conserva al reiniciar. Las consultas de estado no lo requieren.</p></div>
- <p class="note"><b>Sin Wi-Fi y con RTC válido:</b> los horarios y el pulsador funcionan, con destellos naranjas de 600 ms mientras falta Wi-Fi. Sin una hora confiable, la fila central titila en naranja continuamente y no admite confirmaciones.</p>
- <div class="botones-prueba"><button id="ajustarRTC" class="alt" type="button">Sincronizar RTC con este celular</button><a id="portalLink" href="/" style="padding:11px">Configurar Wi-Fi</a></div>
- <div class="botones-prueba"><button id="reiniciarPrograma" class="alt" type="button">Reiniciar placa (sin alterar confirmaciones)</button></div>
- <p class="note">El reinicio normal recupera los estados guardados y <b>no enciende una toma ya confirmada</b>.</p>
- <div class="aviso-prueba"><b>SOLO PRUEBAS, sin medicacion:</b> rearmar hace que un casillero previamente confirmado vuelva a encenderse durante su franja vigente. <b>NO significa que haya una nueva toma.</b> Conserva la confirmacion original en memoria. Al mantener GPIO3 por 1,8 s, repite el destello verde y apaga el LED. Esta funcion se retirara del firmware definitivo.</div>
- <div class="botones-prueba"><button id="rearmarPrueba" type="button" disabled>Rearmar casillero y reiniciar (SOLO PRUEBAS)</button><button id="terminarPrueba" class="alt" type="button" disabled>Terminar prueba y recuperar estado</button></div>
- <p class="note">Rearmar solamente funciona si existe una franja vigente YA confirmada; no borra horarios, colores ni el ACK original. Fuera de horario, no puede encender el LED de manana.</p>
- <p class="note">Para ajustar el RTC, verificá antes que la fecha y hora de este teléfono sean correctas. El módulo guarda hora UTC y muestra Argentina (UTC-3).</p>
+ <input id="pinAdministracion" class="campo-pin" type="password" inputmode="numeric" maxlength="8" pattern="[0-9]{4,8}" autocomplete="off" placeholder="4 a 8 números">
+ <button id="cambiarPin" class="alt" type="button">Cambiar PIN</button>
+ <p class="note">¿Lo olvidaste? Desenchufá el pastillero, mantené apretado su botón y volvé a enchufarlo sin soltarlo durante 10 segundos, hasta el pitido largo. Al abrir esta página vas a poder crear uno nuevo.</p></div>
+ <div class="botones-prueba"><a id="portalLink" href="/" style="padding:11px">Configurar Wi-Fi</a></div>
+ <div class="botones-prueba"><button id="reiniciarHorarios" class="alt" type="button">Reiniciar horarios</button></div>
+ <p class="note">Vuelve al horario normal si se confirmó la toma del medicamento.</p>
 </section>
 <section class="panel">
  <h2>Bluetooth LE (opcional)</h2>
  <p id="estadoBLE" class="note">Consultando Bluetooth...</p>
  <button id="alternarBLE" class="alt" type="button" disabled>Consultar estado</button>
- <p class="note">Se anuncia como <b>Pastillero-C3-BLE</b> y es detectable con una app de exploración BLE. No permite configurar horarios, emparejar audio ni controlar medicamentos por Bluetooth. Se apaga al reiniciar. Si el Wi-Fi empeora, desactivalo.</p>
+ <p class="note">Se anuncia como <b>Pastillero-C3-BLE</b> y permite usar la app del pastillero. La elección se recuerda al reiniciar. Si el Wi-Fi empeora, desactivalo.</p>
 </section>
 <section class="panel">
  <h2>Configuración semanal</h2>
  <p class="note">Los horarios y colores se aplican de lunes a domingo. En cada franja se enciende <b>únicamente el LED del día actual</b>.</p>
- <p class="note"><b>Horarios simples:</b> elegí una hora completa en cada desplegable, de 00:00 a 23:00. Si una franja antigua tenía minutos diferentes de 00, se conservará sin redondear hasta que decidas cambiarla.</p>
  <div class="bloque">
-  <h3>Mañana</h3><div class="subfila">Fila 1 · LEDs 1 al 7</div>
+  <h3>Mañana</h3><div class="subfila">Fila superior</div>
   <div class="campos">
    <div><label for="desde0">Desde</label><select class="hora" id="desde0" aria-label="Desde mañana"></select></div>
    <div><label for="hasta0">Hasta</label><select class="hora" id="hasta0" aria-label="Hasta mañana"></select></div>
@@ -727,7 +715,7 @@ footer{color:#52677b;font-size:.83rem;line-height:1.55;margin-top:18px}
   </div>
  </div>
  <div class="bloque">
-  <h3>Tarde</h3><div class="subfila">Fila 2 · LEDs 14 al 8 (zigzag)</div>
+  <h3>Tarde</h3><div class="subfila">Fila central</div>
   <div class="campos">
    <div><label for="desde1">Desde</label><select class="hora" id="desde1" aria-label="Desde tarde"></select></div>
    <div><label for="hasta1">Hasta</label><select class="hora" id="hasta1" aria-label="Hasta tarde"></select></div>
@@ -735,45 +723,40 @@ footer{color:#52677b;font-size:.83rem;line-height:1.55;margin-top:18px}
   </div>
  </div>
  <div class="bloque">
-  <h3>Noche</h3><div class="subfila">Fila 3 · LEDs 15 al 21</div>
+  <h3>Noche</h3><div class="subfila">Fila inferior</div>
   <div class="campos">
    <div><label for="desde2">Desde</label><select class="hora" id="desde2" aria-label="Desde noche"></select></div>
    <div><label for="hasta2">Hasta</label><select class="hora" id="hasta2" aria-label="Hasta noche"></select></div>
    <div><label for="color2">Color</label><select class="color-palette" id="color2" aria-label="Color de la noche"></select><div class="color-ficha"><span class="color-muestra" id="muestra2" aria-hidden="true"></span><span id="textoColor2">Seleccioná un color</span></div></div>
   </div>
  </div>
- <p class="note">Elegí únicamente entre seis colores definidos: rojo, verde y azul sin mezcla; amarillo, naranja y violeta con mezcla controlada. Si había colores guardados anteriormente, la página propondrá equivalentes, pero no cambiarán los LEDs hasta que pulses «Guardar todos los cambios». El brillo se ajusta debajo.</p>
  <div class="bloque">
   <h3>Luz progresiva durante cada franja</h3>
-  <p class="note">El casillero empieza con el brillo inicial elegido y aumenta suavemente durante todo el período hasta el brillo máximo. Estos dos valores se aplican a mañana, tarde y noche.</p>
+  <p class="note">El casillero empieza con el brillo inicial y aumenta suavemente hasta el máximo al final de la franja.</p>
   <label for="brilloInicio">Brillo al comenzar</label>
   <div class="control-rango"><input type="range" id="brilloInicio" min="1" max="99" value="45"><output id="outBrilloInicio">45%</output></div>
   <label for="brilloMaximo">Brillo máximo</label>
   <div class="control-rango"><input type="range" id="brilloMaximo" min="2" max="100" value="80"><output id="outBrilloMaximo">80%</output></div>
-  <p class="note">El brillo inicial debe ser menor que el máximo. Los porcentajes se calculan dentro del límite físico 32/255 que ya probamos. Se recuerdan al reiniciar cuando tocás «Guardar todos los cambios».</p>
+  <p class="note">El brillo inicial debe ser menor que el máximo.</p>
  </div>
  <div class="bloque">
   <h3>Avisos sonoros</h3>
   <label class="control-sonido" for="avisosSonoros"><input id="avisosSonoros" type="checkbox"> Activar avisos antes de finalizar cada horario y sonido de arranque</label>
-  <p class="note"><b>45 min antes del cierre:</b> 3 pitidos. <b>30 min:</b> 4 pitidos. <b>15 min:</b> 5 pitidos. No hay sonido al comenzar una franja. Si el casillero ya fue confirmado, no suenan recordatorios. Cada aviso ocurre una sola vez, aun si reiniciás la placa.</p>
-  <p class="note">Al iniciar la ESP32-C3 suena un pitido largo de 500 ms, distinto a los avisos cortos, solamente si activaste esta opción. Con el RTC válido los avisos funcionan sin conexión Wi-Fi.</p>
+  <p class="note">Faltando <b>45 min</b> para el cierre: 3 pitidos; <b>30 min</b>: 4; <b>15 min</b>: 5. Si el casillero ya fue confirmado no suenan. Al encender la placa suena un pitido largo.</p>
   <div class="botones-prueba">
     <button class="alt" type="button" data-beeps="3">Probar 45 min · 3 beeps</button>
     <button class="alt" type="button" data-beeps="4">Probar 30 min · 4 beeps</button>
     <button class="alt" type="button" data-beeps="5">Probar 15 min · 5 beeps</button>
   </div>
-  <p class="note">Los botones de prueba funcionan aunque los avisos estén desactivados. Usá un buzzer activo de 3 V con transistor 2N2222, nunca conectado directamente al GPIO.</p>
  </div>
  <div class="bloque">
   <h3>Confirmación con botón físico</h3>
-  <p class="note">Mantené presionado el <b>módulo de botón de tres pines</b> durante <b>1,8 segundos</b>. Conexión: VCC a 3,3 V, OUT al GPIO3 y GND a masa. El casillero activo hace un destello verde y luego se apaga; el siguiente no se ilumina antes de su horario.</p>
-  <p class="note">Solo confirma la franja activa; no confirma casilleros futuros. Una confirmacion real queda guardada aun al reiniciar. Si activaste el rearme de prueba, la pulsacion larga es una simulacion visual y no borra la confirmacion original.</p>
+  <p class="note">Mantené presionado el botón <b>1,8 segundos</b>: el casillero activo hace un destello verde y se apaga. Solo confirma la franja actual.</p>
  </div>
  <button id="guardar" class="save" type="button">Guardar todos los cambios</button>
  <div id="mensaje" role="status" aria-live="polite"></div>
- <p class="note"><b>Señalización:</b> el LED solamente se ilumina durante la franja de hoy no confirmada. Fuera del horario y después de confirmar, queda apagado. La prueba web por columnas es temporal y no modifica los avisos reales.</p>
 </section>
-<footer>La configuración se conserva al reiniciar. Las franjas no se superponen ni cruzan medianoche. Hora Argentina UTC−3: se recupera desde RTC DS3231 o se sincroniza por NTP. Sin Wi-Fi, con RTC válido, siguen activos los horarios y el botón. Sin hora confiable, quedan bloqueados los avisos automáticos y la confirmación. Los avisos sonoros solo se emiten cuando faltan 45, 30 o 15 minutos para el cierre de una franja no confirmada; no se recuperan pitidos vencidos al reiniciar. El botón registra una acción, NO verifica la ingesta de medicación. No expongas los puertos 80 ni 8080 a Internet. El PIN se envía por HTTP local sin cifrar. Es una versión candidata, no usar como único recordatorio.</footer>
+<footer>Hora Argentina (UTC−3). Las franjas no pueden superponerse ni cruzar la medianoche. El botón registra una acción, no verifica la toma de la medicación: no lo uses como único recordatorio. No expongas los puertos 80 ni 8080 a Internet.</footer>
 </main>
 <script>
 'use strict';
@@ -781,8 +764,6 @@ const NOMBRES=['Mañana','Tarde','Noche'];
 const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
 const el=id=>document.getElementById(id);
 const hhmm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-let reiniciando=false;
-let tokenPruebaWeb=null;
 // Paleta restringida. Rojo/verde/azul usan un solo canal; los tres
 // colores secundarios solo los canales necesarios. Sin blanco agregado.
 // El firmware no sustituye colores almacenados hasta pulsar Guardar.
@@ -794,7 +775,7 @@ const PALETA=[
  {nombre:'Azul',hex:'#0000C0'},
  {nombre:'Violeta',hex:'#800080'}
 ];
-// Equivalencias de los seis colores de FIX10 a la nueva paleta.
+// Equivalencias de colores guardados que no estan en la paleta.
 const COLORES_ANTERIORES={
  '#C20000':'#C00000', '#C26000':'#C06000',
  '#C28400':'#C0C000', '#00C27A':'#00C000',
@@ -877,8 +858,9 @@ async function api(ruta,datos){
  let opc={cache:'no-store'};
  if(datos!==undefined){
   const pin=el('pinAdministracion').value.trim();
-  if(!/^\d{6}$/.test(pin))throw Error('Ingresá el PIN de administración de 6 dígitos (Monitor Serie).');
-  opc={method:'POST',cache:'no-store',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:new URLSearchParams({...datos,pin})};
+  if(pin&&!/^\d{4,8}$/.test(pin))throw Error('El PIN tiene de 4 a 8 números.');
+  if(!pin&&ruta!=='/api/pin')throw Error('Ingresá el PIN de administración.');
+  opc={method:'POST',cache:'no-store',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:new URLSearchParams(pin?{...datos,pin}:datos)};
  }
  const r=await fetch(ruta,opc);
  let j;
@@ -902,7 +884,7 @@ async function cargar(){
   el('avisosSonoros').checked=!!c.soundEnabled;
   reflejarBrillo();
   if(coloresAntiguos){
-   mensaje('Se encontraron '+coloresAntiguos+' colores guardados de una version anterior. Se muestran los equivalentes de la nueva paleta; los LEDs conservan sus colores originales hasta tocar «Guardar todos los cambios».',true);
+   mensaje(coloresAntiguos+' color(es) guardado(s) no están en la paleta: se muestra el más parecido y se aplicará al guardar.',true);
   }else{
    mensaje('Horarios, colores y avisos recuperados de la placa.',true);
   }
@@ -938,34 +920,30 @@ async function guardar(){
  finally{boton.disabled=false;}
 }
 async function actualizarEstado(){
- if(reiniciando)return;
  try{
   const s=await api('/api/state');
+  const faltaPin=s.pinSet===false;
+  el('crearPin').hidden=!faltaPin;
+  document.body.classList.toggle('sin-pin',faltaPin);
   if(s.firmwareVersion)el('versionFirmware').textContent=s.firmwareVersion;
-  tokenPruebaWeb=s.testNonce;
-  const rearmar=el('rearmarPrueba'), terminar=el('terminarPrueba');
-  rearmar.disabled=!(s.timeValid&&s.confirmedCurrent&&!s.testRearmed);
-  terminar.disabled=!s.testRearmed;
-  terminar.style.display=s.testRearmed?'inline-block':'none';
   const red=s.wifi?'Conectado a la red doméstica':'Sin Wi-Fi doméstico';
-  const reloj=s.timeValid?s.time+' (fuente: '+s.clockSource+')':'Reloj sin sincronizar (requiere RTC, Internet o ajuste manual)';
+  const reloj=s.timeValid?s.time+' ('+s.clockSource+')':'Sin sincronizar';
   let casillero=s.confirmedCurrent?'Franja actual confirmada: LEDs apagados':'Fuera del horario de hoy: LEDs apagados';
   if(s.mode==='active'&&s.led>0&&s.day>=0&&s.row>=0){
    casillero='Franja activa: '+DIAS[s.day]+' · '+NOMBRES[s.row]+' · LED '+s.led;
   }
-  if(s.testRearmed)casillero='SOLO PRUEBA: franja ya confirmada, LED rearmado temporalmente. NO TOMAR MEDICACION.';
-  if(s.testing)casillero='SOLO PRUEBA: colores rojo/azul y recorrido por días (mañana, tarde, noche).';
-  if(!s.wifi&&!s.timeValid)casillero='Sin Wi-Fi ni hora válida: naranja intermitente, avisos suspendidos.';
+  if(s.testing)casillero='Probando los LEDs...';
+  if(!s.wifi&&!s.timeValid)casillero='Sin Wi-Fi ni hora válida: avisos suspendidos.';
   const luz=s.mode==='active'?'\nBrillo actual: '+s.currentBrightness+'%':'';
   const sonido='\nAvisos sonoros: '+(s.soundEnabled?'activados':'desactivados');
-  const confirmado=s.testRearmed?'\nModo de ensayo activo; ACK original conservado en NVS.':s.confirmedCurrent?'\nEstado: casillero atendido con el pulsador; no se anticipa otro.':'';
-  const ultima=s.lastAckTime?'\nÚltima confirmación: '+s.lastAckTime+' · '+NOMBRES[s.lastAckRow]:'\nÚltima confirmación: ninguna';
-  el('estado').textContent='Conexión: '+red+'\nRTC: '+(s.rtcPresent?(s.rtcValid?'válido':'requiere ajuste'):'no detectado')+'\nHora: '+reloj+'\nCasillero: '+casillero+luz+confirmado+ultima+sonido;
-  el('estadoBLE').textContent=s.bleEnabled?'Bluetooth LE: ACTIVADO · anuncio Pastillero-C3-BLE':'Bluetooth LE: APAGADO (recomendado para máxima estabilidad Wi-Fi)';
+   const ultima=s.lastAckTime?'\nÚltima confirmación: '+s.lastAckTime+' · '+NOMBRES[s.lastAckRow]:'\nÚltima confirmación: ninguna';
+  el('estado').textContent='Conexión: '+red+'\nRTC: '+(s.rtcPresent?(s.rtcValid?'válido':'requiere ajuste'):'no detectado')+'\nHora: '+reloj+'\nCasillero: '+casillero+luz+ultima+sonido;
+  el('estadoBLE').textContent=s.bleEnabled?'Bluetooth LE: activado':'Bluetooth LE: apagado';
   const botBLE=el('alternarBLE');botBLE.disabled=false;
   botBLE.textContent=s.bleEnabled?'Desactivar Bluetooth LE':'Activar Bluetooth LE';
  }catch(e){el('estado').textContent='Sin respuesta de la placa. Revisá el Wi-Fi.';}
 }
+// Espera a que la placa vuelva a responder tras un reinicio (hasta ~52 s).
 function reflejarBrillo(){
  el('outBrilloInicio').textContent=el('brilloInicio').value+'%';
  el('outBrilloMaximo').textContent=el('brilloMaximo').value+'%';
@@ -977,68 +955,39 @@ for(const boton of document.querySelectorAll('[data-beeps]')){
   catch(e){mensaje('No se pudo probar el buzzer: '+e.message,false);}
  });
 }
-el('rearmarPrueba').addEventListener('click',async()=>{
- if(reiniciando)return;
- if(!confirm('SOLO PRUEBAS, SIN TOMAR MEDICACION. ¿Volver a encender el casillero YA CONFIRMADO de esta franja y reiniciar? El registro original de confirmacion se conserva. La pulsacion fisica sera un ensayo.'))return;
- const b=el('rearmarPrueba');b.disabled=true;reiniciando=true;
+el('guardarPin').addEventListener('click',async()=>{
+ const n=el('pinNuevo').value.trim(),n2=el('pinRepetido').value.trim(),m=el('mensajePin');
+ if(!/^\d{4,8}$/.test(n)){m.textContent='El PIN debe tener de 4 a 8 números.';return;}
+ if(n!==n2){m.textContent='Los dos PIN no coinciden.';return;}
+ const b=el('guardarPin');b.disabled=true;
  try{
-  await api('/api/test-rearm',{confirm:'REARMAR_PRUEBA',nonce:String(tokenPruebaWeb)});
-  mensaje('Modo de prueba guardado. Reiniciando para volver a mostrar el LED vigente...',true);
-  await new Promise(res=>setTimeout(res,4000));
-  for(let i=0;i<24;i++){
-   try{
-    const estado=await api('/api/state');
-    if(estado.ok){
-     reiniciando=false;
-     await actualizarEstado();
-     mensaje('Rearmado de prueba activo: LED vigente encendido. No tomar medicacion. Ahora mantené GPIO3 1,8 s para ensayar otra confirmacion.',true);
-     return;
-    }
-   }catch(e){}
-   await new Promise(res=>setTimeout(res,2000));
-  }
-  mensaje('Se solicito el reinicio, pero la placa aun no responde. Revisá su IP y el Monitor Serie.',false);
- }catch(e){mensaje('No se pudo rearmar el ensayo: '+e.message,false);}
- finally{reiniciando=false;b.disabled=false;await actualizarEstado();}
+  el('pinAdministracion').value='';
+  await api('/api/pin',{nuevo:n});
+  el('pinAdministracion').value=n;
+  el('crearPin').hidden=true;document.body.classList.remove('sin-pin');
+  mensaje('PIN creado. Anotalo en un lugar seguro.',true);
+  await cargar();await actualizarEstado();
+ }catch(e){m.textContent='No se pudo guardar el PIN: '+e.message;}
+ finally{b.disabled=false;}
 });
-el('terminarPrueba').addEventListener('click',async()=>{
- if(!confirm('¿Terminar el ensayo visual y recuperar el estado de confirmacion original?'))return;
- const b=el('terminarPrueba');b.disabled=true;
- try{
-  const r=await api('/api/test-rearm-cancel',{confirm:'CANCELAR_PRUEBA',nonce:String(tokenPruebaWeb)});
-  mensaje(r.message||'Modo de prueba desactivado.',true);
- }catch(e){mensaje('No se pudo terminar el ensayo: '+e.message,false);}
- finally{await actualizarEstado();}
+el('cambiarPin').addEventListener('click',async()=>{
+ const n=prompt('PIN nuevo (4 a 8 números):');if(n===null)return;
+ const n2=prompt('Repetí el PIN nuevo:');if(n2===null)return;
+ if(!/^\d{4,8}$/.test(n.trim()))return mensaje('El PIN debe tener de 4 a 8 números.',false);
+ if(n.trim()!==n2.trim())return mensaje('Los dos PIN no coinciden.',false);
+ try{await api('/api/pin',{nuevo:n.trim()});el('pinAdministracion').value=n.trim();mensaje('PIN cambiado.',true);}
+ catch(e){mensaje('No se pudo cambiar el PIN (escribí primero el PIN actual): '+e.message,false);}
 });
-el('reiniciarPrograma').addEventListener('click',async()=>{
- if(reiniciando)return;
- if(!confirm('¿Reiniciar el pastillero? No se borran los horarios ni las confirmaciones. Solo se encenderá un LED si hay una franja actual sin confirmar.'))return;
- const b=el('reiniciarPrograma'); b.disabled=true; reiniciando=true;
- try{
-  await api('/api/restart',{confirm:'1'});
-  mensaje('Reinicio solicitado. Reconectando con el pastillero...',true);
-  // Esperar a que se produzca el reinicio antes de consultar de nuevo.
-  await new Promise(res=>setTimeout(res,4000));
-  for(let i=0;i<24;i++){
-   try{
-    const s=await api('/api/state');
-    if(s.ok){
-     reiniciando=false;
-     await cargar();
-     await actualizarEstado();
-     mensaje('Reinicio completado. LED activo solo si corresponde al horario actual no confirmado.',true);
-     return;
-    }
-   }catch(e){}
-   await new Promise(res=>setTimeout(res,2000));
-  }
-  mensaje('La placa recibió el reinicio, pero aún no responde. Si cambió su IP, volvé a abrir la página.',false);
- }catch(e){mensaje('No se pudo solicitar el reinicio: '+e.message,false);}
- finally{reiniciando=false;b.disabled=false;}
+el('reiniciarHorarios').addEventListener('click',async()=>{
+ if(!confirm('¿Reiniciar horarios? Si se confirmó la toma de la franja actual, su casillero vuelve a encenderse.'))return;
+ const b=el('reiniciarHorarios');b.disabled=true;
+ try{const r=await api('/api/reset-ack',{});mensaje(r.message||'Horarios reiniciados.',true);}
+ catch(e){mensaje('No se pudieron reiniciar los horarios: '+e.message,false);}
+ finally{b.disabled=false;await actualizarEstado();}
 });
 el('guardar').addEventListener('click',guardar);
 el('probarTodos').addEventListener('click',async()=>{
- try{await api('/api/test',{led:'0'});mensaje('Prueba iniciada: rojo x2, azul x2 y 21 LEDs por columnas (1 segundo por LED, 24,2 segundos en total).',true);await actualizarEstado();}
+ try{await api('/api/test',{led:'0'});mensaje('Prueba de LEDs iniciada (unos 25 segundos).',true);await actualizarEstado();}
  catch(e){mensaje('No se pudo probar: '+e.message,false);}
 });
 el('alternarBLE').addEventListener('click',async()=>{
@@ -1052,11 +1001,6 @@ el('alternarBLE').addEventListener('click',async()=>{
  finally{await actualizarEstado();}
 });
 el('portalLink').href='http://'+location.hostname+'/';
-el('ajustarRTC').addEventListener('click',async()=>{
- if(!confirm('¿La fecha y hora de este teléfono son correctas? Se ajustará el RTC del pastillero.'))return;
- try{const r=await api('/api/rtc-sync',{epoch:String(Math.floor(Date.now()/1000))});mensaje(r.message||'RTC ajustado.',true);await actualizarEstado();}
- catch(e){mensaje('Error ajustando RTC: '+e.message,false);}
-});
 crearOpciones();reflejarBrillo();cargar();actualizarEstado();setInterval(actualizarEstado,5000);
 </script>
 </body>
@@ -1067,8 +1011,6 @@ void valoresIniciales() {
   horarios[0] = {480, 660};  // 08:00 a 11:00.
   horarios[1] = {660, 780};  // 11:00 a 13:00.
   horarios[2] = {780, 1080}; // 13:00 a 18:00.
-  // Paleta FIX11 sin componentes RGB innecesarios para equipos nuevos.
-  // Los colores existentes siguen guardados en NVS hasta cambio manual.
   colores[0] = 0xC0C000UL; // Amarillo, R+G sin azul.
   colores[1] = 0x00C000UL; // Verde puro, sin azul.
   colores[2] = 0x0000C0UL; // Azul puro, sin rojo ni verde.
@@ -1127,7 +1069,7 @@ void cargarConfiguracion() {
     return;
   }
   // Conservar brillo base del prototipo anterior si existia.
-  const uint8_t brilloViejo = preferencias.getUChar("brillo", 0); // 0 = sin dato antiguo: respetar FIX4.
+  const uint8_t brilloViejo = preferencias.getUChar("brillo", 0); // 0 = sin dato antiguo.
   if (brilloViejo >= 15 && brilloViejo <= 100) {
     brilloMaximo = (uint8_t)(((uint32_t)brilloViejo * 100UL + 127UL) / 255UL);
     if (brilloMaximo < 2) brilloMaximo = 2;
@@ -1151,10 +1093,10 @@ void cargarConfiguracion() {
       brilloInicio = c.brilloInicio;
       brilloMaximo = c.brilloMaximo;
       avisosSonoros = c.avisosSonoros != 0;
-      Serial.println("V1.6: configuracion V1.5 recuperada y conservada.");
+      Serial.println("[NVS] Configuracion recuperada.");
       return;
     }
-    Serial.println("Configuracion V1.5 invalida: buscando respaldo anterior.");
+    Serial.println("[NVS] cfg_v6 invalida: buscando respaldo anterior.");
   }
   if (longitudCfgV6 != 0) {
     // Solamente se llega aqui si cfg_v6 existe pero NO paso las validaciones.
@@ -1185,7 +1127,7 @@ void cargarConfiguracion() {
       colorAnticipo = c.colorAnticipo;
       brilloAnticipo = c.brilloAnticipo;
       migracion = true;
-      Serial.println("V1.4.2 -> V1.5: horarios, colores y anticipo conservados.");
+      Serial.println("[NVS] Migrada configuracion cfg_v5.");
     }
   }
   if (!migracion && preferencias.getBytesLength("cfg_v4") == sizeof(ConfigPersistenteV4)) {
@@ -1217,9 +1159,9 @@ void cargarConfiguracion() {
   if (cfgV6Corrupta && !respaldoCfgV6) {
     Serial.println("[NVS] Se usa configuracion recuperada solo en RAM para preservar cfg_v6 original.");
   } else if (guardarV6(horarios, colores, colorAnticipo, brilloAnticipo, brilloInicio, brilloMaximo, avisosSonoros)) {
-    Serial.println("Configuracion V1.5 guardada; configuracion vieja permanece como respaldo.");
+    Serial.println("[NVS] Configuracion guardada en cfg_v6.");
   } else {
-    Serial.println("ADVERTENCIA: no se pudo guardar la migracion V1.5.");
+    Serial.println("[NVS] ADVERTENCIA: no se pudo guardar cfg_v6.");
   }
 }
 
@@ -1227,10 +1169,7 @@ void cargarConfirmacion() {
   if (!memoriaDisponible) return;
   ultimoEventoConfirmado = preferencias.getUInt("ack_evt", 0);
   ultimoInstanteConfirmado = preferencias.getUInt("ack_time", 0);
-  eventoPruebaRearmado = preferencias.getUInt("test_arm", 0);
-  if (eventoPruebaRearmado)
-    Serial.printf("[PRUEBA] Ensayo visual pendiente: evento %lu. ACK original preservado.\n",
-                  (unsigned long)eventoPruebaRearmado);
+  if (preferencias.isKey("test_arm")) preferencias.remove("test_arm"); // resto de versiones anteriores
   if (ultimoEventoConfirmado)
     Serial.printf("Confirmacion recuperada: evento %lu.\n", (unsigned long)ultimoEventoConfirmado);
   alarmaPersistida = preferencias.getUInt("alrm_v12", 0);
@@ -1244,86 +1183,162 @@ void responderJSON(int codigo, const String& json) {
   web.sendHeader("Cache-Control", "no-store");
   web.send(codigo, "application/json; charset=utf-8", json);
 }
+String jsonMensaje(bool ok, const String& mensaje) {
+  String m = mensaje;
+  m.replace("\\", "\\\\");
+  m.replace("\"", "\\\"");
+  return String("{\"ok\":") + (ok ? "true" : "false") + ",\"message\":\"" + m + "\"}";
+}
 void responderError(const String& mensaje, int codigo = 400) {
-  String s = mensaje;
-  s.replace("\\", "\\\\");
-  s.replace("\"", "\\\"");
-  responderJSON(codigo, String("{\"ok\":false,\"message\":\"") + s + "\"}");
+  responderJSON(codigo, jsonMensaje(false, mensaje));
 }
 
-// Autenticacion de cambios: PIN individual de 6 digitos en NVS 'pl_admin'.
-// Lectura publica sin PIN; todas las operaciones que modifican estado lo exigen.
+static void ejecutarWeb(Accion accion) {
+  SolicitudWeb q;
+  Respuesta r;
+  accion(q, r);
+  responderJSON(r.codigo, r.json);
+}
+
+// Autenticacion de cambios: PIN de 4 a 8 numeros elegido por el usuario.
+// Lectura publica sin PIN; las operaciones que modifican estado lo exigen,
+// salvo la configuracion Wi-Fi del portal (la red del pastillero es abierta).
 // IMPORTANTE: HTTP no cifra el PIN; usar solo LAN/AP, nunca exponer a Internet.
+static bool pinFormatoValido(const String& pin) {
+  if (pin.length() < 4 || pin.length() > 8) return false;
+  for (size_t i = 0; i < pin.length(); ++i) if (pin[i] < '0' || pin[i] > '9') return false;
+  return true;
+}
 static void iniciarPinAdministracion() {
   Preferences p;
   if (!p.begin("pl_admin", false)) {
     Serial.println("[SEGURIDAD] ERROR NVS pl_admin: acciones web bloqueadas.");
     return;
   }
-  String pin = p.getString("pin", "");
-  bool valido = pin.length() == 6;
-  for (size_t i = 0; i < pin.length(); ++i) if (pin[i] < '0' || pin[i] > '9') valido = false;
-  if (!valido) {
-    const uint32_t numero = 100000UL + (esp_random() % 900000UL);
-    pin = String(numero);
-    if (p.putString("pin", pin) != pin.length()) {
-      Serial.println("[SEGURIDAD] ERROR guardando PIN: acciones web bloqueadas.");
-      p.end();
-      return;
-    }
-    Serial.println("[SEGURIDAD] PIN nuevo generado. Guardalo fuera del dispositivo.");
-  }
+  const String pin = p.getString("pin", "");
   p.end();
+  if (!pinFormatoValido(pin)) {
+    Serial.println("[SEGURIDAD] Sin PIN: la web pedira crearlo al abrirla.");
+    return;
+  }
   pinAdministracion = pin;
   pinAdminDisponible = true;
   Serial.printf("[SEGURIDAD] PIN de administracion: %s (no exponer ni publicar).\n", pin.c_str());
 }
+// PIN olvidado: mantener apretado el boton al enchufar la placa durante 10 s.
+// Suena un pitido corto al detectarlo y uno largo al borrar el PIN.
+static void comprobarBorradoPin() {
+  if (digitalRead(PIN_BOTON) != BOTON_PRESIONADO) return;
+  Serial.println("[SEGURIDAD] Boton apretado al arrancar: mantener 10 s para borrar el PIN.");
+  digitalWrite(PIN_BUZZER, HIGH);
+  delay(150);
+  digitalWrite(PIN_BUZZER, LOW);
+  const uint32_t inicio = millis();
+  uint32_t ultimoApretado = inicio;
+  while (millis() - inicio < 10000UL) {
+    if (digitalRead(PIN_BOTON) == BOTON_PRESIONADO) ultimoApretado = millis();
+    else if (millis() - ultimoApretado > 300UL) {  // tolera rebotes breves
+      Serial.println("[SEGURIDAD] Boton soltado antes de tiempo: PIN conservado.");
+      return;
+    }
+    delay(20);
+  }
+  Preferences p;
+  if (p.begin("pl_admin", false)) {
+    p.remove("pin");
+    p.end();
+  }
+  Serial.println("[SEGURIDAD] PIN borrado: crear uno nuevo desde la web.");
+  digitalWrite(PIN_BUZZER, HIGH);
+  delay(1500);
+  digitalWrite(PIN_BUZZER, LOW);
+}
 static bool comprobarPin(const String& recibido) {
-  if (!pinAdminDisponible || recibido.length() != 6) return false;
+  if (!pinAdminDisponible) return false;
   const uint32_t ahora = millis();
   if (bloqueoPinHasta && (int32_t)(ahora - bloqueoPinHasta) < 0) return false;
   if (ahora - ventanaFallosPin > 60000UL) { fallosPin = 0; ventanaFallosPin = ahora; bloqueoPinHasta = 0; }
-  // Comparacion de longitud constante; seis cifras solamente.
-  uint8_t diferencia = 0;
-  for (uint8_t i=0;i<6;i++) diferencia |= (uint8_t)(recibido[i] ^ pinAdministracion[i]);
+  // Recorre siempre el PIN guardado completo.
+  uint8_t diferencia = recibido.length() == pinAdministracion.length() ? 0 : 1;
+  for (size_t i = 0; i < pinAdministracion.length(); ++i)
+    diferencia |= (uint8_t)((i < recibido.length() ? recibido[i] : 0) ^ pinAdministracion[i]);
   if (diferencia == 0) { fallosPin = 0; bloqueoPinHasta = 0; return true; }
   if (++fallosPin >= 5) { bloqueoPinHasta = ahora + 60000UL; fallosPin = 0; }
   return false;
 }
-static bool autorizarCambioWeb() {
-  if (!pinAdminDisponible) { responderError("PIN de administracion no disponible en NVS.", 503); return false; }
-  if (!web.hasArg("pin") || !comprobarPin(web.arg("pin"))) {
-    responderError("PIN incorrecto o acceso temporalmente bloqueado. Revisar Monitor Serie.", 403);
+static bool autorizar(const Solicitud& q, Respuesta& r) {
+  if (!pinAdminDisponible) { r.error("Primero hay que crear el PIN de administracion.", 503); return false; }
+  if (!q.tiene("pin") || !comprobarPin(q.valor("pin"))) {
+    r.error("PIN incorrecto. Tras 5 errores hay que esperar 1 minuto.", 403);
     return false;
   }
   return true;
+}
+static bool autorizarCambioWeb() {
+  SolicitudWeb q;
+  Respuesta r;
+  if (autorizar(q, r)) return true;
+  responderJSON(r.codigo, r.json);
+  return false;
 }
 static bool autorizarCambioPortal() {
-  if (!pinAdminDisponible || !portalWifi.hasArg("pin") || !comprobarPin(portalWifi.arg("pin"))) {
-    portalWifi.send(403, "text/plain; charset=utf-8", "PIN de administracion incorrecto o temporalmente bloqueado. Consultar Monitor Serie.");
+  if (!pinAdminDisponible) {
+    portalWifi.send(403, "text/plain; charset=utf-8", "Primero crea el PIN en la pagina del pastillero (puerto 8080).");
+    return false;
+  }
+  if (!portalWifi.hasArg("pin") || !comprobarPin(portalWifi.arg("pin"))) {
+    portalWifi.send(403, "text/plain; charset=utf-8", "PIN incorrecto. Tras 5 errores hay que esperar 1 minuto.");
     return false;
   }
   return true;
 }
+// Crear el PIN (si todavia no existe) o cambiarlo (exige el PIN actual).
+static void accionDefinirPin(const Solicitud& q, Respuesta& r) {
+  if (pinAdminDisponible && !autorizar(q, r)) return;
+  const String nuevo = q.valor("nuevo");
+  if (!pinFormatoValido(nuevo)) {
+    r.error("El PIN debe tener de 4 a 8 numeros.");
+    return;
+  }
+  Preferences p;
+  if (!p.begin("pl_admin", false)) {
+    r.error("No se pudo abrir la memoria NVS.", 500);
+    return;
+  }
+  const bool guardado = p.putString("pin", nuevo) == nuevo.length();
+  p.end();
+  if (!guardado) {
+    r.error("No se pudo guardar el PIN.", 500);
+    return;
+  }
+  const bool cambio = pinAdminDisponible;
+  pinAdministracion = nuevo;
+  pinAdminDisponible = true;
+  fallosPin = 0;
+  bloqueoPinHasta = 0;
+  Serial.println(cambio ? "[SEGURIDAD] PIN cambiado por el usuario." : "[SEGURIDAD] PIN creado por el usuario.");
+  r.ok(cambio ? "PIN cambiado." : "PIN creado.");
+}
 void buscarCasilleroActual();
-static void apiSincronizarRTC() {
-  if (!autorizarCambioWeb()) return;
-  if (!rtcDisponible) { responderError("No se detecto el DS3231. Revisar SDA, SCL y 3.3V.", 503); return; }
-  if (!web.hasArg("epoch")) { responderError("Falta la hora UTC del celular."); return; }
-  const String raw = web.arg("epoch");
-  if (raw.length() < 10 || raw.length() > 11) { responderError("Hora invalida."); return; }
+// Ajuste con la hora del celular (lo usa la app por Bluetooth).
+static void accionSincronizarRTC(const Solicitud& q, Respuesta& r) {
+  if (!autorizar(q, r)) return;
+  if (!rtcDisponible) { r.error("No se detecto el DS3231. Revisar SDA, SCL y 3.3V.", 503); return; }
+  if (!q.tiene("epoch")) { r.error("Falta la hora UTC del celular."); return; }
+  const String raw = q.valor("epoch");
+  if (raw.length() < 10 || raw.length() > 11) { r.error("Hora invalida."); return; }
   for (size_t i = 0; i < raw.length(); ++i) if (!isdigit((unsigned char)raw[i])) {
-    responderError("Hora invalida."); return;
+    r.error("Hora invalida."); return;
   }
   const unsigned long long numero = strtoull(raw.c_str(), nullptr, 10);
-  if (numero < 1704067200ULL || numero > 4102444799ULL) {
-    responderError("Fecha fuera del rango admitido."); return;
+  if (numero < (unsigned long long)EPOCH_MINIMO || numero > (unsigned long long)EPOCH_MAXIMO) {
+    r.error("Fecha fuera del rango admitido."); return;
   }
   const time_t utc = (time_t)numero;
-  if (!rtcEscribirUTC(utc)) { responderError("No se pudo escribir el RTC.", 500); return; }
+  if (!rtcEscribirUTC(utc)) { r.error("No se pudo escribir el RTC.", 500); return; }
   relojAplicarUTC(utc, "CELULAR");
   buscarCasilleroActual();
-  responderJSON(200, "{\"ok\":true,\"message\":\"RTC ajustado desde este dispositivo.\"}");
+  r.ok("RTC ajustado desde este dispositivo.");
 }
 
 
@@ -1356,7 +1371,7 @@ bool parsearColores(const String& texto, uint32_t (&r)[FILAS]) {
   return validarColores(r);
 }
 
-void apiConfiguracion() {
+String jsonConfiguracion() {
   String s = "{\"ok\":true,\"rows\":[";
   for (uint8_t f = 0; f < FILAS; f++) {
     if (f) s += ',';
@@ -1370,27 +1385,16 @@ void apiConfiguracion() {
     s += codigo;
     s += "\"}";
   }
-  char codigo[7];
-  snprintf(codigo, sizeof(codigo), "%06lX", (unsigned long)(colorAnticipo & 0xFFFFFFUL));
-  s += "],\"previewColor\":\"";
-  s += codigo;
-  s += "\",\"previewBrightness\":";
-  s += brilloAnticipo;
-  s += ",\"startBrightness\":";
+  s += "],\"startBrightness\":";
   s += brilloInicio;
   s += ",\"maxBrightness\":";
   s += brilloMaximo;
   s += ",\"soundEnabled\":";
   s += avisosSonoros ? "true" : "false";
   s += '}';
-  responderJSON(200, s);
+  return s;
 }
-
-bool obtenerHora(struct tm& hora) {
-  const time_t t = time(nullptr);
-  if (!relojConfiable || t < 1704067200) return false;
-  return localtime_r(&t, &hora) != nullptr;
-}
+void apiConfiguracion() { responderJSON(200, jsonConfiguracion()); }
 
 void buscarCasilleroActual() {
   modoActual = 0;
@@ -1398,37 +1402,27 @@ void buscarCasilleroActual() {
   diaSeleccionado = -1;
   filaSeleccionada = -1;
   franjaActualConfirmada = false;
-  franjaActualEnPrueba = false;
   struct tm hora;
   if (!obtenerHora(hora)) return;
 
   const int hoy = (hora.tm_wday + 6) % 7; // Domingo 0 -> lunes 0.
   const int minuto = hora.tm_hour * 60 + hora.tm_min;
 
-  // Primero buscar franja activa (luminosidad normal, color seleccionado).
-  for (uint8_t f = 0; f < FILAS; f++) {
-    if (minuto >= horarios[f].desde && minuto < horarios[f].hasta) {
-      const uint32_t evento = codigoEvento(hora, f);
-      if (ultimoEventoConfirmado == evento && eventoPruebaRearmado != evento) {
-        // Ya atendida: permanece APAGADA, incluso despues de reiniciar.
-        franjaActualConfirmada = true;
-      } else {
-        // FIX8: rearmado visual de prueba NO cambia la confirmacion NVS.
-        franjaActualEnPrueba = (ultimoEventoConfirmado == evento && eventoPruebaRearmado == evento);
-        modoActual = 1;
-        filaSeleccionada = f;
-        diaSeleccionado = hoy;
-        ledSeleccionado = MAPA_FISICO[f][hoy];
-      }
-      return;
-    }
+  // Fuera de franja todos los LEDs quedan apagados.
+  const int f = filaActiva(minuto);
+  if (f < 0) return;
+  const uint32_t evento = codigoEvento(hora, (uint8_t)f);
+  if (ultimoEventoConfirmado == evento) {
+    franjaActualConfirmada = true; // Ya atendida: apagada, incluso tras reiniciar.
+    return;
   }
-
-  // FIX6: fuera del horario todos los LEDs quedan apagados.
-  // No se adelantan las tomas de manana ni intervalos entre franjas.
+  modoActual = 1;
+  filaSeleccionada = f;
+  diaSeleccionado = hoy;
+  ledSeleccionado = MAPA_FISICO[f][hoy];
 }
 
-void apiEstado() {
+String jsonEstado() {
   struct tm hora;
   const bool correcta = obtenerHora(hora);
   char fecha[34] = "";
@@ -1441,11 +1435,7 @@ void apiEstado() {
   s += conexion ? "true" : "false";
   s += ",\"bleEnabled\":";
   s += bleActivo ? "true" : "false";
-  s += ",\"wifiWarning\":";
-  s += conexion ? "false" : "true";
-  s += ",\"ip\":\"";
-  s += conexion ? WiFi.localIP().toString() : "192.168.4.1";
-  s += "\",\"timeValid\":";
+  s += ",\"timeValid\":";
   s += correcta ? "true" : "false";
   s += ",\"rtcPresent\":";
   s += rtcDisponible ? "true" : "false";
@@ -1466,20 +1456,16 @@ void apiEstado() {
   s += modoActual == 1 ? "active" : "off";
   s += "\",\"testing\":";
   s += pruebaActiva ? "true" : "false";
-  s += ",\"testMode\":\"";
-  s += pruebaActiva ? "columns" : "none";
-  s += "\",\"currentBrightness\":";
+  s += ",\"currentBrightness\":";
   s += modoActual == 1 ? (int)((intensidadActiva() * 100U + 127U) / 255U) : 0;
   s += ",\"soundEnabled\":";
   s += avisosSonoros ? "true" : "false";
+  s += ",\"pinSet\":";
+  s += pinAdminDisponible ? "true" : "false";
   s += ",\"confirmedCurrent\":";
   s += franjaActualConfirmada ? "true" : "false";
-  s += ",\"testRearmed\":";
-  s += franjaActualEnPrueba ? "true" : "false";
-  s += ",\"testNonce\":";
-  s += tokenPruebaWeb;
   char ultima[34] = "";
-  if (ultimoInstanteConfirmado > 1704067200UL) {
+  if ((int64_t)ultimoInstanteConfirmado > EPOCH_MINIMO) {
     const time_t t = (time_t)ultimoInstanteConfirmado;
     struct tm h;
     if (localtime_r(&t, &h)) strftime(ultima, sizeof(ultima), "%d/%m/%Y %H:%M:%S", &h);
@@ -1489,10 +1475,11 @@ void apiEstado() {
   s += "\",\"lastAckRow\":";
   s += (int)(ultimoEventoConfirmado % 10UL);
   s += '}';
-  responderJSON(200, s);
+  return s;
 }
+void apiEstado() { responderJSON(200, jsonEstado()); }
 
-bool parsearBrilloAnticipo(const String& texto, uint8_t& porcentaje) {
+bool parsearPorcentaje(const String& texto, uint8_t& porcentaje) {
   if (texto.length() == 0 || texto.length() > 3) return false;
   for (size_t i = 0; i < texto.length(); ++i)
     if (!isdigit((unsigned char)texto[i])) return false;
@@ -1502,12 +1489,12 @@ bool parsearBrilloAnticipo(const String& texto, uint8_t& porcentaje) {
   return true;
 }
 
-void apiGuardar() {
-  if (!autorizarCambioWeb()) return;
-  if (!web.hasArg("rows") || !web.hasArg("colors") ||
-      !web.hasArg("startBrightness") || !web.hasArg("maxBrightness") ||
-      !web.hasArg("soundEnabled")) {
-    responderError("Faltan datos de horarios, colores, brillo o sonido."); return;
+static void accionGuardar(const Solicitud& q, Respuesta& r) {
+  if (!autorizar(q, r)) return;
+  if (!q.tiene("rows") || !q.tiene("colors") ||
+      !q.tiene("startBrightness") || !q.tiene("maxBrightness") ||
+      !q.tiene("soundEnabled")) {
+    r.error("Faltan datos de horarios, colores, brillo o sonido."); return;
   }
   Horario nuevosHorarios[FILAS];
   uint32_t nuevosColores[FILAS];
@@ -1516,20 +1503,20 @@ void apiGuardar() {
   const uint32_t nuevoAnticipo = colorAnticipo;
   const uint8_t nuevoBrillo = brilloAnticipo;
   uint8_t nuevoInicio = 0, nuevoMaximo = 0;
-  const String estadoSonido = web.arg("soundEnabled");
+  const String estadoSonido = q.valor("soundEnabled");
   const bool nuevoSonido = estadoSonido == "1";
-  if (!parsearHorarios(web.arg("rows"), nuevosHorarios) ||
-      !parsearColores(web.arg("colors"), nuevosColores) ||
-      !parsearBrilloAnticipo(web.arg("startBrightness"), nuevoInicio) ||
-      !parsearBrilloAnticipo(web.arg("maxBrightness"), nuevoMaximo) ||
+  if (!parsearHorarios(q.valor("rows"), nuevosHorarios) ||
+      !parsearColores(q.valor("colors"), nuevosColores) ||
+      !parsearPorcentaje(q.valor("startBrightness"), nuevoInicio) ||
+      !parsearPorcentaje(q.valor("maxBrightness"), nuevoMaximo) ||
       !validarBrillos(nuevoInicio, nuevoMaximo) ||
       (estadoSonido != "0" && estadoSonido != "1")) {
-    responderError("Revisa los horarios, colores, brillos (inicio menor al maximo) y sonido.");
+    r.error("Revisa los horarios, colores, brillos (inicio menor al maximo) y sonido.");
     return;
   }
   if (!guardarV6(nuevosHorarios, nuevosColores, nuevoAnticipo, nuevoBrillo,
                  nuevoInicio, nuevoMaximo, nuevoSonido)) {
-    responderError("No se pudo guardar la configuracion en memoria.", 500);
+    r.error("No se pudo guardar la configuracion en memoria.", 500);
     return;
   }
   memcpy(horarios, nuevosHorarios, sizeof(horarios));
@@ -1542,17 +1529,12 @@ void apiGuardar() {
   if (!avisosSonoros) detenerBeep();
   ultimoSegundoValido = 0; // Guardar horarios no produce avisos retroactivos.
   buscarCasilleroActual();
-  visualizacionAnterior = -9999;
-  intensidadAnterior = -1;
-  Serial.println("V1.5: horarios, colores, brillo progresivo y sonido guardados en NVS.");
-  responderJSON(200, "{\"ok\":true,\"message\":\"Horarios, colores, brillo progresivo y avisos guardados correctamente.\"}");
+  forzarRedibujo();
+  Serial.println("[NVS] Configuracion web guardada.");
+  r.ok("Horarios, colores, brillo progresivo y avisos guardados correctamente.");
 }
 
 bool confirmarCasilleroActivo() {
-  if (!relojConfiable) {
-    Serial.println("Boton: sin hora confiable, no se confirma.");
-    return false;
-  }
   // Leer nuevamente el reloj para impedir confirmar una franja ya vencida.
   struct tm h;
   if (!obtenerHora(h)) {
@@ -1560,39 +1542,15 @@ bool confirmarCasilleroActivo() {
     return false;
   }
   const int dia = (h.tm_wday + 6) % 7;
-  const int minuto = h.tm_hour * 60 + h.tm_min;
-  int fila = -1;
-  for (uint8_t f = 0; f < FILAS; ++f)
-    if (minuto >= horarios[f].desde && minuto < horarios[f].hasta) {
-      fila = f; break;
-    }
+  const int fila = filaActiva(h.tm_hour * 60 + h.tm_min);
   if (fila < 0) {
     Serial.println("Boton: no hay franja activa; confirmacion ignorada.");
     return false;
   }
   const uint32_t evento = codigoEvento(h, (uint8_t)fila);
   if (evento == ultimoEventoConfirmado) {
-    if (eventoPruebaRearmado != evento) {
-      Serial.println("Boton: esta franja ya estaba confirmada.");
-      return false;
-    }
-    // FIX8: ensayo de boton, NO modifica ack_evt ni ack_time.
-    // El registro real continua indicando que esta franja fue atendida.
-    if (!memoriaDisponible || !preferencias.remove("test_arm")) {
-      Serial.println("[PRUEBA] ERROR: no se pudo terminar el ensayo en NVS.");
-      return false;
-    }
-    eventoPruebaRearmado = 0;
-    detenerBeep();
-    ledDestelloVerde = MAPA_FISICO[fila][dia];
-    inicioDestelloVerde = millis();
-    ledPrueba = -1;
-    buscarCasilleroActual();
-    visualizacionAnterior = -9999;
-    intensidadAnterior = -1;
-    Serial.printf("[PRUEBA] GPIO3 confirmado en ensayo, casillero %d APAGADO. ACK original intacto.\n",
-                  ledDestelloVerde);
-    return true;
+    Serial.println("Boton: esta franja ya estaba confirmada.");
+    return false;
   }
   if (!memoriaDisponible || preferencias.putUInt("ack_evt", evento) != sizeof(uint32_t)) {
     Serial.println("ERROR: no se pudo guardar confirmacion; no se avanza.");
@@ -1607,8 +1565,7 @@ bool confirmarCasilleroActivo() {
   inicioDestelloVerde = millis();
   ledPrueba = -1; // Prioridad a la confirmacion fisica frente a prueba manual.
   buscarCasilleroActual(); // Casillero confirmado: se apaga sin anticipos.
-  visualizacionAnterior = -9999;
-  intensidadAnterior = -1;
+  forzarRedibujo();
   Serial.printf("Casillero %d marcado como atendido: dia=%d, fila=%d.\n",
                 ledDestelloVerde, dia, fila);
   return true;
@@ -1654,37 +1611,93 @@ void procesarBoton() {
   }
 }
 
-void apiTest() {
-  if (!autorizarCambioWeb()) return;
-  if (!web.hasArg("led")) {
-    responderError("Falta indicar tipo de prueba."); return;
+static void accionProbarLeds(const Solicitud& q, Respuesta& r) {
+  if (!autorizar(q, r)) return;
+  if (!q.tiene("led")) {
+    r.error("Falta indicar tipo de prueba."); return;
   }
-  const String opcion = web.arg("led");
+  const String opcion = q.valor("led");
   if (opcion == "0") {
     ledPrueba = 0;  // Dos colores ON/OFF x2, luego 21 LEDs por columnas.
   } else {
-    responderError("Tipo de prueba inexistente."); return;
+    r.error("Tipo de prueba inexistente."); return;
   }
   inicioPrueba = millis();
-  visualizacionAnterior = -9999;
-  intensidadAnterior = -1;
+  forzarRedibujo();
   Serial.println("[TEST LEDS] Rojo ON/OFF x2, azul ON/OFF x2, luego lunes..domingo (manana/tarde/noche, 1 s por LED).");
-  responderJSON(200, "{\"ok\":true}");
+  r.ok("Prueba de LEDs iniciada.");
 }
 
-void apiBeep() {
-  if (!autorizarCambioWeb()) return;
-  if (!web.hasArg("count")) { responderError("Falta cantidad de pitidos."); return; }
-  const String c = web.arg("count");
+static void accionBeep(const Solicitud& q, Respuesta& r) {
+  if (!autorizar(q, r)) return;
+  if (!q.tiene("count")) { r.error("Falta cantidad de pitidos."); return; }
+  const String c = q.valor("count");
   if (c != "3" && c != "4" && c != "5") {
-    responderError("Usa 3, 4 o 5 pitidos."); return;
+    r.error("Usa 3, 4 o 5 pitidos."); return;
   }
   iniciarBeep((uint8_t)c.toInt());
-  responderJSON(200, "{\"ok\":true,\"message\":\"Prueba sonora iniciada.\"}");
+  r.ok("Prueba sonora iniciada.");
 }
 
-// BLE no se inicia automaticamente. La solicitud desde las dos paginas usa
-// un unico estado y no altera ninguna estructura ni clave NVS existente.
+// ---------------------------------------------------------------------------
+// Servicio Bluetooth LE para la app movil (ver BLE_PROTOCOLO.txt).
+// Los comandos se copian en la tarea de Bluetooth y se ejecutan en loop(),
+// igual que los de la web, para no modificar el estado desde otra tarea.
+// ---------------------------------------------------------------------------
+constexpr size_t BLE_COMANDO_MAX = 255;
+BLECharacteristic* bleEstado = nullptr;
+BLECharacteristic* bleConfig = nullptr;
+BLECharacteristic* bleRespuesta = nullptr;
+volatile bool bleConectado = false;
+volatile bool bleReanunciar = false;
+portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
+char bleComando[BLE_COMANDO_MAX + 1];
+volatile bool bleComandoPendiente = false;
+volatile bool bleComandoLargo = false;
+
+class CallbacksServidorBLE : public BLEServerCallbacks {
+  void onConnect(BLEServer*) override { bleConectado = true; }
+  void onDisconnect(BLEServer*) override { bleConectado = false; bleReanunciar = true; }
+};
+class CallbacksComandoBLE : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* c) override {
+    const String valor = c->getValue();
+    portENTER_CRITICAL(&bleMux);
+    if (!bleComandoPendiente) { // Uno por vez: la app espera la respuesta.
+      bleComandoLargo = valor.length() > BLE_COMANDO_MAX;
+      const size_t n = bleComandoLargo ? 0 : valor.length();
+      memcpy(bleComando, valor.c_str(), n);
+      bleComando[n] = '\0';
+      bleComandoPendiente = true;
+    }
+    portEXIT_CRITICAL(&bleMux);
+  }
+};
+CallbacksServidorBLE callbacksServidorBLE;
+CallbacksComandoBLE callbacksComandoBLE;
+
+static bool leerPreferenciaBLE() {
+  Preferences p;
+  if (!p.begin("pl_ble", false)) return false;
+  const bool activo = p.getBool("activo", false);
+  p.end();
+  return activo;
+}
+static void guardarPreferenciaBLE(bool activo) {
+  Preferences p;
+  if (!p.begin("pl_ble", false)) return;
+  p.putBool("activo", activo);
+  p.end();
+}
+
+static bool falloBLE(const char* motivo) {
+  bleUltimoError = motivo;
+  BLEDevice::deinit(false);
+  bleEstado = bleConfig = bleRespuesta = nullptr;
+  Serial.printf("[BT] Fallo: %s heap=%u\n", motivo, (unsigned)ESP.getFreeHeap());
+  return false;
+}
+
 static bool activarBluetoothLE() {
   if (bleActivo) return true;
   bleUltimoError = "";
@@ -1700,48 +1713,41 @@ static bool activarBluetoothLE() {
     Serial.println("[BT] BLEDevice::init devolvio false");
     return false;
   }
+  bleConectado = false;
+  bleComandoPendiente = false;
   BLEServer* servidor = BLEDevice::createServer();
-  if (!servidor) {
-    bleUltimoError = "No fue posible crear el servidor BLE.";
-    BLEDevice::deinit(false);
-    return false;
-  }
+  if (!servidor) return falloBLE("No fue posible crear el servidor BLE.");
+  servidor->setCallbacks(&callbacksServidorBLE);
   BLEService* servicio = servidor->createService(BLE_UUID_SERVICIO);
-  if (!servicio) {
-    bleUltimoError = "No fue posible crear el servicio BLE.";
-    BLEDevice::deinit(false);
-    return false;
-  }
-  BLECharacteristic* lectura = servicio->createCharacteristic(
+  if (!servicio) return falloBLE("No fue posible crear el servicio BLE.");
+  BLECharacteristic* info = servicio->createCharacteristic(
       BLE_UUID_LECTURA, BLECharacteristic::PROPERTY_READ);
-  if (!lectura) {
-    bleUltimoError = "No fue posible crear la caracteristica BLE.";
-    BLEDevice::deinit(false);
-    return false;
-  }
-  lectura->setValue("Bluetooth LE de diagnostico; sin control del pastillero");
+  bleEstado = servicio->createCharacteristic(BLE_UUID_ESTADO, BLECharacteristic::PROPERTY_READ);
+  bleConfig = servicio->createCharacteristic(BLE_UUID_CONFIG, BLECharacteristic::PROPERTY_READ);
+  BLECharacteristic* comando = servicio->createCharacteristic(
+      BLE_UUID_COMANDO, BLECharacteristic::PROPERTY_WRITE);
+  bleRespuesta = servicio->createCharacteristic(
+      BLE_UUID_RESPUESTA, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY);
+  if (!info || !bleEstado || !bleConfig || !comando || !bleRespuesta)
+    return falloBLE("No fue posible crear las caracteristicas BLE.");
+  info->setValue(String("Pastillero LEDS ") + FW_VERSION);
+  comando->setCallbacks(&callbacksComandoBLE);
+  bleEstado->setValue(jsonEstado());
+  bleConfig->setValue(jsonConfiguracion());
+  bleRespuesta->setValue(jsonMensaje(true, "Listo."));
   servicio->start();
   BLEAdvertising* anuncio = BLEDevice::getAdvertising();
-  if (!anuncio) {
-    bleUltimoError = "No fue posible crear el anuncio Bluetooth LE.";
-    BLEDevice::deinit(false);
-    return false;
-  }
+  if (!anuncio) return falloBLE("No fue posible crear el anuncio Bluetooth LE.");
   anuncio->addServiceUUID(BLE_UUID_SERVICIO);
   anuncio->setScanResponse(true);
   BLEDevice::startAdvertising();
   delay(80);
   const size_t libreDespues = ESP.getFreeHeap();
   if (esp_bt_controller_get_status() != ESP_BT_CONTROLLER_STATUS_ENABLED ||
-      libreDespues < BLE_HEAP_MIN_DESPUES) {
-    bleUltimoError = "Bluetooth no confirmado o memoria demasiado baja; se apago para proteger el sistema.";
-    BLEDevice::deinit(false);
-    Serial.printf("[BT] Fallo BLE, heap despues=%u\n", (unsigned)libreDespues);
-    return false;
-  }
+      libreDespues < BLE_HEAP_MIN_DESPUES)
+    return falloBLE("Bluetooth no confirmado o memoria demasiado baja; se apago para proteger el sistema.");
   bleActivo = true;
-  Serial.printf("[BT] BLE ACTIVADO, anunciando=%s heap=%u (Wi-Fi TX sigue a 8.5 dBm)\n",
-                BLE_NOMBRE, (unsigned)libreDespues);
+  Serial.printf("[BT] BLE ACTIVADO, anunciando=%s heap=%u\n", BLE_NOMBRE, (unsigned)libreDespues);
   return true;
 }
 
@@ -1751,15 +1757,25 @@ static void desactivarBluetoothLE() {
     BLEDevice::deinit(false); // false: permite activarlo de nuevo sin reiniciar
   }
   bleActivo = false;
+  bleConectado = false;
+  bleComandoPendiente = false;
+  bleEstado = bleConfig = bleRespuesta = nullptr;
   bleUltimoError = "";
   Serial.printf("[BT] BLE APAGADO, heap=%u\n", (unsigned)ESP.getFreeHeap());
 }
 
+// Pedido desde la web o el portal: aplica y recuerda la eleccion.
 static bool aplicarEstadoBLE(const String& estado) {
-  if (estado == "1") return activarBluetoothLE();
-  if (estado == "0") { desactivarBluetoothLE(); return true; }
-  bleUltimoError = "Solicitud desconocida; usar 1 para activar o 0 para desactivar.";
-  return false;
+  if (estado == "1") {
+    if (!activarBluetoothLE()) return false;
+  } else if (estado == "0") {
+    desactivarBluetoothLE();
+  } else {
+    bleUltimoError = "Solicitud desconocida; usar 1 para activar o 0 para desactivar.";
+    return false;
+  }
+  guardarPreferenciaBLE(bleActivo);
+  return true;
 }
 
 static void apiBluetoothLE() {
@@ -1776,79 +1792,88 @@ static void apiBluetoothLE() {
       String(",\"message\":\"") + (bleActivo ? "Bluetooth LE activado." : "Bluetooth LE desactivado.") + "\"}");
 }
 
-// FIX8: cambio visual EXCLUSIVAMENTE de prueba para la franja vigente.
-// La confirmacion real (ack_evt/ack_time) nunca se borra ni sobrescribe.
-static bool comprobarTokenPrueba() {
-  return web.hasArg("nonce") && web.arg("nonce") == String(tokenPruebaWeb);
-}
-void apiRearmarCasilleroPrueba() {
-  if (!autorizarCambioWeb()) return;
-  if (!web.hasArg("confirm") || web.arg("confirm") != "REARMAR_PRUEBA" || !comprobarTokenPrueba()) {
-    responderError("Falta confirmacion y token valido para ensayo.", 403); return;
+// Reiniciar horarios: si el boton se apreto por error, borra la confirmacion
+// guardada (ack_evt/ack_time) y la franja actual vuelve a encender su LED segun
+// el horario. No toca horarios, colores ni brillo y no reinicia la placa.
+static void accionReiniciarHorarios(const Solicitud& q, Respuesta& r) {
+  if (!autorizar(q, r)) return;
+  if (reiniciarPendiente) {
+    r.error("Hay un reinicio programado.", 409);
+    return;
   }
-  if (reiniciarPendiente) { responderError("Reinicio ya programado.", 409); return; }
-  struct tm h;
-  if (!obtenerHora(h)) { responderError("No hay hora confiable; no se rearma.", 409); return; }
-  int fActual = -1;
-  const int minuto = h.tm_hour * 60 + h.tm_min;
-  for (uint8_t f=0; f<FILAS; ++f) {
-    if (minuto >= horarios[f].desde && minuto < horarios[f].hasta) { fActual=f; break; }
+  if (!memoriaDisponible) {
+    r.error("Memoria NVS no disponible.", 500);
+    return;
   }
-  if (fActual < 0) { responderError("Fuera de horario: no hay LED para rearmar.", 409); return; }
-  const uint32_t evento = codigoEvento(h, (uint8_t)fActual);
-  if (evento != ultimoEventoConfirmado) {
-    responderError("Esa franja no esta confirmada; el reinicio normal ya permite encenderla.", 409); return;
+  if (ultimoEventoConfirmado == 0) {
+    r.ok("No habia ninguna toma confirmada: los horarios ya estaban normales.");
+    return;
   }
-  if (!memoriaDisponible || preferencias.putUInt("test_arm", evento) != sizeof(uint32_t)) {
-    responderError("No se pudo guardar el modo de prueba.", 500); return;
-  }
-  eventoPruebaRearmado = evento;
+  preferencias.remove("ack_evt");
+  preferencias.remove("ack_time");
+  ultimoEventoConfirmado = 0;
+  ultimoInstanteConfirmado = 0;
   buscarCasilleroActual();
-  visualizacionAnterior=-9999;
-  intensidadAnterior=-1;
-  reinicioManualWeb = true;
-  reiniciarPendiente = true;
-  reiniciarDesde = millis();
-  Serial.printf("[PRUEBA] Rearmado VISUAL evento %lu. Reinicio solicitado. ACK original intacto.\n",
-                (unsigned long)evento);
-  responderJSON(200, "{\"ok\":true,\"message\":\"Ensayo visual rearmado. Reiniciando. ACK conservado.\"}");
-}
-void apiCancelarCasilleroPrueba() {
-  if (!autorizarCambioWeb()) return;
-  if (!web.hasArg("confirm") || web.arg("confirm") != "CANCELAR_PRUEBA" || !comprobarTokenPrueba()) {
-    responderError("Falta confirmacion y token valido.", 403); return;
-  }
-  if (reiniciarPendiente) { responderError("Reinicio pendiente.", 409); return; }
-  if (eventoPruebaRearmado != 0) {
-    if (!memoriaDisponible || !preferencias.remove("test_arm")) {
-      responderError("No se pudo desactivar el ensayo en NVS.", 500); return;
-    }
-    eventoPruebaRearmado = 0;
-  }
-  buscarCasilleroActual();
-  visualizacionAnterior=-9999;
-  intensidadAnterior=-1;
-  Serial.println("[PRUEBA] Ensayo terminado; estado real recuperado, ACK original intacto.");
-  responderJSON(200, "{\"ok\":true,\"message\":\"Ensayo terminado. Confirmacion original conservada.\"}");
+  forzarRedibujo();
+  Serial.println("[CFG] Horarios reiniciados: confirmacion borrada.");
+  r.ok("Horarios reiniciados: la franja actual vuelve a encenderse.");
 }
 
-// FIX6: reinicio seguro desde pagina 8080, solo prueba; NO modifica NVS.
-// El loop reinicia despues de devolver la respuesta HTTP al navegador.
-void apiReiniciarPrograma() {
-  if (!autorizarCambioWeb()) return;
+// Reinicio sin modificar NVS; el loop reinicia 1,8 s despues de responder.
+static void accionReiniciar(const Solicitud& q, Respuesta& r) {
+  if (!autorizar(q, r)) return;
   if (reiniciarPendiente) {
-    responderError("Ya hay un reinicio programado.", 409);
+    r.error("Ya hay un reinicio programado.", 409);
     return;
   }
-  if (!web.hasArg("confirm") || web.arg("confirm") != "1") {
-    responderError("Se requiere confirmacion explicita del reinicio.", 400);
+  if (!q.tiene("confirm") || q.valor("confirm") != "1") {
+    r.error("Se requiere confirmacion explicita del reinicio.", 400);
     return;
   }
   reinicioManualWeb = true;
   reiniciarPendiente = true;
   reiniciarDesde = millis();
-  Serial.println("[PRUEBA] Reinicio solicitado desde web. NVS y confirmaciones intactas.");
-  responderJSON(200, "{\"ok\":true,\"message\":\"Reinicio solicitado sin borrar datos.\"}");
+  Serial.println("[CFG] Reinicio solicitado (web o Bluetooth). NVS intacta.");
+  r.ok("Reinicio solicitado sin borrar datos.");
+}
+
+// Ejecuta el comando BLE pendiente y mantiene actualizado el estado legible.
+static void procesarBluetoothLE() {
+  if (!bleActivo) return;
+  if (bleReanunciar) {
+    bleReanunciar = false;
+    BLEDevice::startAdvertising(); // Volver a ser visible tras desconectarse la app.
+  }
+  if (bleComandoPendiente) {
+    char texto[BLE_COMANDO_MAX + 1];
+    portENTER_CRITICAL(&bleMux);
+    memcpy(texto, bleComando, sizeof(texto));
+    const bool largo = bleComandoLargo;
+    bleComandoPendiente = false;
+    portEXIT_CRITICAL(&bleMux);
+    static const struct { const char* nombre; Accion accion; } COMANDOS[] = {
+      {"save", accionGuardar}, {"rtc-sync", accionSincronizarRTC},
+      {"test", accionProbarLeds}, {"beep", accionBeep}, {"restart", accionReiniciar},
+      {"reset-ack", accionReiniciarHorarios}, {"set-pin", accionDefinirPin},
+    };
+    const SolicitudTexto q{String(texto)};
+    const String cmd = q.valor("cmd");
+    Respuesta r;
+    r.error(largo ? "Comando demasiado largo." : "Comando desconocido.");
+    if (!largo)
+      for (const auto& c : COMANDOS)
+        if (cmd == c.nombre) { c.accion(q, r); break; }
+    Serial.printf("[BT] Comando '%s': %s\n", cmd.c_str(), r.codigo == 200 ? "OK" : "rechazado");
+    bleConfig->setValue(jsonConfiguracion());
+    bleEstado->setValue(jsonEstado());
+    bleRespuesta->setValue(r.json);
+    if (bleConectado) bleRespuesta->notify();
+  }
+  static uint32_t ultimoEstado = 0;
+  if (bleConectado && millis() - ultimoEstado >= 1000UL) {
+    ultimoEstado = millis();
+    bleEstado->setValue(jsonEstado());
+  }
 }
 
 void configurarWeb() {
@@ -1858,23 +1883,30 @@ void configurarWeb() {
   });
   web.on("/api/config", HTTP_GET, apiConfiguracion);
   web.on("/api/state", HTTP_GET, apiEstado);
-  web.on("/api/rtc-sync", HTTP_POST, apiSincronizarRTC);
-  web.on("/api/save", HTTP_POST, apiGuardar);
-  web.on("/api/test", HTTP_POST, apiTest);
-  web.on("/api/beep", HTTP_POST, apiBeep);
+  web.on("/api/rtc-sync", HTTP_POST, []() { ejecutarWeb(accionSincronizarRTC); });
+  web.on("/api/save", HTTP_POST, []() { ejecutarWeb(accionGuardar); });
+  web.on("/api/test", HTTP_POST, []() { ejecutarWeb(accionProbarLeds); });
+  web.on("/api/beep", HTTP_POST, []() { ejecutarWeb(accionBeep); });
   web.on("/api/ble", HTTP_POST, apiBluetoothLE);
-  web.on("/api/restart", HTTP_POST, apiReiniciarPrograma);
-  web.on("/api/test-rearm", HTTP_POST, apiRearmarCasilleroPrueba);
-  web.on("/api/test-rearm-cancel", HTTP_POST, apiCancelarCasilleroPrueba);
+  web.on("/api/restart", HTTP_POST, []() { ejecutarWeb(accionReiniciar); });
+  web.on("/api/reset-ack", HTTP_POST, []() { ejecutarWeb(accionReiniciarHorarios); });
+  web.on("/api/pin", HTTP_POST, []() { ejecutarWeb(accionDefinirPin); });
   web.onNotFound([]() { responderError("Ruta inexistente.", 404); });
   web.begin();
   Serial.printf("[WEB] Pastillero %s en puerto 8080.\n", FW_VERSION);
 }
 
+// Fila central naranja (LEDs 8..14), sin tapar el LED indicado (1..21).
+static void pintarFilaNaranja(int ledExcluido) {
+  const uint32_t naranja = escalarColor(COLOR_WIFI_NARANJA, INTENSIDAD_WIFI);
+  for (uint8_t i = 7; i <= 13; ++i)
+    if ((int)i != ledExcluido - 1) tira.setPixelColor(i, naranja);
+}
+
 void pintarLuces() {
   const uint32_t ahora = millis();
   const bool sinWifi = WiFi.status() != WL_CONNECTED;
-  const bool sinHora = !relojConfiable || time(nullptr) < 1704067200;
+  const bool sinHora = !relojConfiable || time(nullptr) < EPOCH_MINIMO;
   const bool naranjaEncendido = sinWifi && ((ahora / PARPADEO_WIFI_MS) % 2UL) == 0UL;
   const uint32_t transcurridoPrueba = ahora - inicioPrueba; // Diferencia segura ante overflow de millis().
   const bool pruebaActiva = ledPrueba == 0 && transcurridoPrueba < DURACION_PRUEBA;
@@ -1886,10 +1918,7 @@ void pintarLuces() {
     const int estadoWifi = naranjaEncendido ? 3001 : 3000;
     if (visualizacionAnterior != estadoWifi) {
       tira.clear();
-      if (naranjaEncendido) {
-        const uint32_t naranja = escalarColor(COLOR_WIFI_NARANJA, INTENSIDAD_WIFI);
-        for (uint8_t i = 7; i <= 13; ++i) tira.setPixelColor(i, naranja);
-      }
+      if (naranjaEncendido) pintarFilaNaranja(-1);
       tira.show();
       visualizacionAnterior = estadoWifi;
       intensidadAnterior = -1;
@@ -1903,8 +1932,7 @@ void pintarLuces() {
   const uint8_t faseDestello = destelloActivo ?
       (ahora - inicioDestelloVerde < VERDE_VISIBLE_MS ? 1 : 2) : 0;
 
-  // Estado diferenciado por cada fase: evita la cache visual del antiguo
-  // encendido global de 1,8 s y actualiza cada paso sin bloquear el loop().
+  // Un codigo distinto por fase: solo se redibuja cuando algo cambia.
   int estadoBase;
   if (destelloActivo) {
     estadoBase = 2000 + faseDestello; // Confirmacion fisica tiene prioridad.
@@ -1958,13 +1986,7 @@ void pintarLuces() {
       tira.setPixelColor(ledSeleccionado - 1,
                          escalarColor(colores[filaSeleccionada], intensidad));
     }
-    if (naranjaEncendido) {
-      const uint32_t naranja = escalarColor(COLOR_WIFI_NARANJA, INTENSIDAD_WIFI);
-      for (uint8_t i = 7; i <= 13; ++i) {
-        if (modoActual == 1 && (int)i == ledSeleccionado - 1) continue;
-        tira.setPixelColor(i, naranja);
-      }
-    }
+    if (naranjaEncendido) pintarFilaNaranja(modoActual == 1 ? ledSeleccionado : -1);
   }
   tira.show();
   visualizacionAnterior = estado;
@@ -2049,15 +2071,13 @@ static void paginaPrincipal() {
   html.reserve(5000);
   html += F("<!doctype html><html lang='es'><head><meta charset='utf-8'>");
   html += F("<meta name='viewport' content='width=device-width,initial-scale=1'>");
-  html += F("<title>ESP32-C3 - WiFi de prueba</title>");
+  html += F("<title>Pastillero LEDS - Wi-Fi</title>");
   html += F("<style>body{font:16px Arial,sans-serif;max-width:600px;margin:25px auto;padding:0 16px;color:#1e293b}");
   html += F("h2{color:#164e63}label{display:block;margin-top:13px;font-weight:bold}");
   html += F("input,select,button{width:100%;box-sizing:border-box;padding:11px;margin-top:5px;border:1px solid #94a3b8;border-radius:7px;font-size:16px}");
   html += F("button{background:#0369a1;color:white;border:0;margin-top:20px;font-weight:bold}");
   html += F(".info{background:#f1f5f9;padding:14px;border-radius:9px}</style></head><body>");
-  html += F("<h2>Pastillero LEDS ");
-  html += FW_VERSION;
-  html += F(" - Configuracion Wi-Fi</h2>");
+  html += F("<h2>Pastillero LEDS - Configuración Wi-Fi</h2>");
   html += F("<div class='info'><strong>Red de configuracion:</strong> Pastillero-LEDS<br>");
   html += F("<strong>IP del portal:</strong> 192.168.4.1<br><strong>Wi-Fi domestico:</strong> ");
   html += conectado ? F("CONECTADO") : F("SIN CONEXION");
@@ -2074,8 +2094,8 @@ static void paginaPrincipal() {
   html += F("<label for='redesEncontradas'>Seleccionar red</label>");
   html += F("<select id='redesEncontradas' disabled><option>Primero toca Buscar redes disponibles</option></select>");
   html += F("<small id='estadoBusqueda' aria-live='polite'>Tambien podes escribir el nombre manualmente.</small></div>");
+  // Sin PIN, para que la primera conexion sea simple.
   html += F("<form action='/guardar' method='post'>");
-  html += F("<label>PIN de administracion (Monitor Serie)</label><input type='password' name='pin' inputmode='numeric' minlength='6' maxlength='6' pattern='[0-9]{6}' required autocomplete='off'>");
   html += F("<label>Nombre de tu Wi-Fi (SSID)</label><input name='ssid' maxlength='32' required value=\"");
   html += htmlSeguro(redCasa);
   html += F("\">");
@@ -2096,13 +2116,13 @@ static void paginaPrincipal() {
   html += F("<div class='info' style='margin-top:20px'><h3>Bluetooth LE (opcional)</h3>");
   html += F("<p><strong>Estado:</strong> ");
   html += bleActivo ? F("ACTIVADO") : F("APAGADO");
-  html += F(". Anuncio: Pastillero-C3-BLE. No empareja audio ni permite controlar la medicacion.</p>");
-  html += F("<form action='/bluetooth' method='post'><label>PIN de administracion</label><input type='password' name='pin' inputmode='numeric' minlength='6' maxlength='6' pattern='[0-9]{6}' required autocomplete='off'><input type='hidden' name='enable' value='");
+  html += F(".</p>");
+  html += F("<form action='/bluetooth' method='post'><label>PIN de administracion</label><input type='password' name='pin' inputmode='numeric' minlength='4' maxlength='8' pattern='[0-9]{4,8}' required autocomplete='off'><input type='hidden' name='enable' value='");
   html += bleActivo ? F("0") : F("1");
   html += F("'><button type='submit'>");
   html += bleActivo ? F("Desactivar Bluetooth LE") : F("Activar Bluetooth LE");
-  html += F("</button></form><small>Bluetooth se apaga al reiniciar. Si afecta al Wi-Fi, desactivarlo.</small></div>");
-  html += F("<p><small>PIN requerido para cambiar Wi-Fi o Bluetooth. Wi-Fi 8,5 dBm. Horarios: puerto 8080.</small></p>");
+  html += F("</button></form><small>La eleccion se recuerda al reiniciar. Si afecta al Wi-Fi, desactivarlo.</small></div>");
+  html += F("<p><small>Horarios y colores: puerto 8080.</small></p>");
   html += R"PJS(<script>
 (function(){
  const b=document.getElementById('buscarRedes');
@@ -2229,7 +2249,6 @@ static void resultadoEscaneoRedes() {
 }
 
 static void guardarConfiguracionRouter() {
-  if (!autorizarCambioPortal()) return;
   String nuevoSSID = portalWifi.arg("ssid");
   String nuevaClave = portalWifi.arg("pass");
   nuevoSSID.trim();
@@ -2367,8 +2386,7 @@ static void revisarWiFi() {
     Serial.printf("[STA] CONECTADO IP=%s gateway=%s RSSI=%d dBm\n",
                   WiFi.localIP().toString().c_str(), WiFi.gatewayIP().toString().c_str(), WiFi.RSSI());
     // NTP complementa al RTC; cuando sincroniza, escribe la hora UTC en DS3231.
-    esp_sntp_set_time_sync_notification_cb(avisoSNTP);
-    configTzTime(ZONA_HORARIA, "ar.pool.ntp.org", "pool.ntp.org", "time.google.com");
+    iniciarNTP();
     ultimoReintentoWifi = millis();
   }
   if (!conectado && wifiConectadoAntes) {
@@ -2394,31 +2412,29 @@ static void reintentarRouterSinBloquear() {
 
 
 void setup() {
-  tokenPruebaWeb = 100000UL + (esp_random() % 900000UL);
   Serial.begin(115200);
   delay(900);
   Serial.printf("\n=== PASTILLERO LEDS %s | core %s | IDF %s ===\n",
                 FW_VERSION, ESP_ARDUINO_VERSION_STR, esp_get_idf_version());
   Serial.println("GPIO4=21 LEDs, GPIO5=buzzer activo, GPIO3=boton 3 pines activo HIGH; RTC SDA6 SCL7.");
-  iniciarPinAdministracion();
   pinMode(PIN_BUZZER, OUTPUT);
   detenerBeep();
   pinMode(PIN_BOTON, INPUT_PULLDOWN); // OUT=HIGH presionado; LOW liberado.
+  comprobarBorradoPin();
+  iniciarPinAdministracion();
   ultimaLecturaBoton = (bool)digitalRead(PIN_BOTON);
   estadoEstableBoton = ultimaLecturaBoton;
   cambioLecturaBoton = millis();
   botonHabilitado = (estadoEstableBoton == BOTON_LIBERADO);
   Serial.printf("[BOTON] GPIO3 entrada PULLDOWN, OUT inicial=%d, armado=%d, confirmar>=1800 ms.\n",
                 (int)estadoEstableBoton, (int)botonHabilitado);
-  cargarConfiguracion(); // MISMO namespace y estructura que V1.7.
-  // FIX4: no sustituir ningun color recuperado de NVS, ni siquiera el azul antiguo.
-  // Toda personalizacion del usuario se respeta hasta que la cambie y guarde.
+  cargarConfiguracion(); // Los colores guardados se respetan hasta que el usuario los cambie.
   cargarConfirmacion();
   iniciarRTC();
 
   tira.begin();
   tira.setBrightness(BRILLO_GLOBAL_NEOPIXEL);
-  Serial.printf("[LEDS] Multiplicador fisico global: %u/255 (FIX2: 64/255).\n",
+  Serial.printf("[LEDS] Limite fisico global: %u/255.\n",
                 (unsigned)BRILLO_GLOBAL_NEOPIXEL);
   tira.clear();
   tira.show();
@@ -2446,7 +2462,7 @@ void setup() {
     const esp_err_t almacenamiento = esp_wifi_set_storage(WIFI_STORAGE_RAM);
     Serial.printf("[WIFI] WIFI_STORAGE_RAM=%s\n", esp_err_to_name(almacenamiento));
     if (almacenamiento == ESP_OK) {
-      const bool apOK = WiFi.softAP(RED_CONFIG, CLAVE_CONFIG, 1, 0, 4);
+      const bool apOK = WiFi.softAP(RED_CONFIG, nullptr, 1, 0, 4) /* red abierta */;
       Serial.printf("[WIFI] softAP=%d SSID=%s\n", (int)apOK, RED_CONFIG);
       informarPotencia();
     }
@@ -2487,15 +2503,21 @@ void setup() {
   estadoAP("despues de iniciar", RED_CONFIG);
   // Sin delay: a partir de aqui el loop mantiene 500 ms del beep de arranque.
   if (avisosSonoros) iniciarBeepArranque();
+  if (leerPreferenciaBLE()) {
+    Serial.println("[BT] Bluetooth guardado como ACTIVADO: iniciando.");
+    if (!activarBluetoothLE())
+      Serial.printf("[BT] No se pudo iniciar: %s\n", bleUltimoError.c_str());
+  }
 }
 
 void loop() {
   if (dnsCautivoActivo) dnsCautivo.processNextRequest();
   portalWifi.handleClient();
   web.handleClient();
+  procesarBluetoothLE();
   if (reiniciarPendiente && millis() - reiniciarDesde > 1800UL) {
     Serial.println(reinicioManualWeb
-      ? "[PRUEBA] Reiniciando programa; NVS/ACK original conservado."
+      ? "[CFG] Reiniciando a pedido; datos conservados."
       : "[CFG] Reiniciando para aplicar nueva configuracion Wi-Fi.");
     Serial.flush();
     ESP.restart();
